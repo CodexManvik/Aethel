@@ -14,11 +14,11 @@ const components: Components = {
   a: ({ node: _n, ...props }) =>
     props.title === "cite" ? ( // a footnote: citeText marks the [n] it turned into links
       <sup className="mx-px font-sans text-[0.7em]">
-        <a className="text-accent no-underline hover:underline" target="_blank" rel="noreferrer" href={props.href}
+        <a className="text-accent-ink no-underline hover:underline" target="_blank" rel="noreferrer" href={props.href}
           aria-label={`Source ${Children.toArray(props.children).join("")}`}>{props.children}</a>
       </sup>
     ) : (
-      <a className="text-accent underline decoration-accent/40 underline-offset-2" target="_blank" rel="noreferrer" {...props} />
+      <a className="text-accent-ink underline decoration-accent/40 underline-offset-2" target="_blank" rel="noreferrer" {...props} />
     ),
   ul: ({ node: _n, ...props }) => <ul className="mb-3 list-disc pl-5 last:mb-0" {...props} />,
   ol: ({ node: _n, ...props }) => <ol className="mb-3 list-decimal pl-5 last:mb-0" {...props} />,
@@ -52,7 +52,7 @@ export function PersonaMessage({ message }: { message: UiMessage }) {
       {message.recalled && message.status !== "streaming" && <RecallFooter recalled={message.recalled} />}
       {message.status === "error" && (
         <div className="mt-1 flex flex-wrap items-center gap-3 font-sans">
-          <p role="alert" className="text-[13px] text-accent">
+          <p role="alert" className="text-[13px] text-accent-ink">
             {message.error ?? "Something went wrong."}
           </p>
           {message.errorCode === "no_provider" && (

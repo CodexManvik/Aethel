@@ -20,7 +20,7 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 function Note({ text }: { text: string }) {
-  return <li data-note="true" className="pl-3.5 text-[11.5px] italic text-faint">{text}</li>;
+  return <li data-note="true" className="pl-3.5 text-[11.5px] italic text-muted">{text}</li>;
 }
 
 export function TaskPanel() {
@@ -68,17 +68,18 @@ export function TaskPanel() {
 
           {(task.steps.length > 0 || task.notes.length > 0) && (
             <section>
-              <p className="mb-2 text-[10.5px] uppercase tracking-[0.14em] text-faint">Activity</p>
+              <h3 className="mb-2 text-[12px] font-medium text-muted">Activity</h3>
               <ul className="flex flex-col gap-1.5">
                 {task.steps.map((s, i) => (
                   <Fragment key={s.id}>
                     {task.notes.filter((n) => n.at === i).map((n, j) => <Note key={`n${i}-${j}`} text={n.text} />)}
                     <li className="flex items-baseline gap-2 text-[12px]">
                       <span className={cn("size-1.5 shrink-0 rounded-full",
-                        s.ok === null ? "breathe bg-faint" : s.ok ? "bg-ink" : "bg-accent")} />
+                        s.ok === null ? "breathe bg-faint" : s.ok ? "bg-ink" : "bg-accent")} aria-hidden="true" />
+                      <span className="sr-only">{s.ok === null ? "in progress" : s.ok ? "worked" : "failed"}</span>
                       <span className="shrink-0 font-mono text-muted">{s.tool}</span>
                       <span className="min-w-0 truncate text-ink" title={s.summary}>{s.summary}</span>
-                      {s.durationMs !== null && <span className="ml-auto shrink-0 text-faint">{s.durationMs} ms</span>}
+                      {s.durationMs !== null && <span className="ml-auto shrink-0 tabular text-muted">{s.durationMs} ms</span>}
                     </li>
                   </Fragment>
                 ))}
@@ -89,12 +90,12 @@ export function TaskPanel() {
 
           {task.checks.length > 0 && (
             <section>
-              <p className="mb-2 text-[10.5px] uppercase tracking-[0.14em] text-faint">Checks</p>
+              <h3 className="mb-2 text-[12px] font-medium text-muted">Checks</h3>
               <ul className="flex flex-col gap-1.5">
                 {task.checks.map((c) => (
                   <li key={c.description} data-passed={c.passed === null ? "pending" : String(c.passed)}
                     className="flex items-baseline gap-2 text-[12px]">
-                    <span className={cn("shrink-0", c.passed ? "text-ink" : c.passed === false ? "text-accent" : "text-faint")}>
+                    <span className={cn("shrink-0", c.passed ? "text-ink" : c.passed === false ? "text-accent-ink" : "text-faint")}>
                       {c.passed ? <Check size={12} /> : c.passed === false ? <X size={12} /> : "·"}
                     </span>
                     <span className="text-muted">{c.description}</span>
@@ -107,7 +108,7 @@ export function TaskPanel() {
           {(task.summary || task.error) && (
             <div className="font-voice text-[15px] leading-6 text-ink-2">
               {task.summary && <p>{task.summary}</p>}
-              {task.error && <p className="mt-1 font-sans text-[12.5px] text-accent">{task.error}</p>}
+              {task.error && <p role="alert" className="mt-1 font-sans text-[12.5px] text-accent-ink">{task.error}</p>}
             </div>
           )}
 

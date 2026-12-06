@@ -132,7 +132,7 @@ export function ImagesSection({ settings }: { settings: AppSettings }) {
             <Button onClick={() => save({ comfyui: { base_url: comfy.base_url.trim(), workflow_path: comfy.workflow_path.trim() } }, "ComfyUI saved")}>Save</Button>
           </div>
           {check && (
-            <p role="status" className={`text-[12px] ${check.ok ? "text-muted" : "text-accent"}`}>
+            <p role="status" className={`text-[12px] ${check.ok ? "text-muted" : "text-accent-ink"}`}>
               {check.ok ? `Uses ${check.placeholders.map((p) => `{{${p}}}`).join(", ")}${check.placeholders.includes("reference") ? "" : " (text only: faces may vary)"}.`
                 : check.error}
             </p>

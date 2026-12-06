@@ -1,5 +1,7 @@
 import type { ApprovalUi } from "../../stores/tasks";
+import { Eye, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { Button } from "../../ui/Button";
+import { cn } from "../../ui/cn";
 import { decideApproval } from "./taskActions";
 
 const VERBS: Record<string, string> = {
@@ -30,13 +32,35 @@ export function approvalVerb(tool: string): string {
   return VERBS[tool] ?? FAMILIES.find(([re]) => re.test(tool))?.[1] ?? `use ${tool}`;
 }
 
+const TIER: Record<ApprovalUi["tier"], { label: string; hint: string }> = {
+  read: { label: "Looks only", hint: "Nothing on your computer changes." },
+  write: { label: "Changes something", hint: "You can undo file changes from the task panel." },
+  irreversible: { label: "Can't be undone", hint: "Only this one time: it can't be granted for the whole task." },
+};
+
 export function ApprovalCard({ approval }: { approval: ApprovalUi }) {
   const verb = approvalVerb(approval.tool);
+  const tier = TIER[approval.tier] ?? TIER.write;
+  const Icon = approval.tier === "irreversible" ? ShieldAlert : approval.tier === "read" ? Eye : ShieldQuestion;
   return (
-    <div role="group" aria-label="Approval needed" className="rounded-xl border border-accent/40 bg-accent-soft p-4">
-      <p className="font-display text-[19px] leading-tight text-ink">Aethel wants to {verb}</p>
-      <p className="mt-2 break-all rounded-md bg-paper px-2 py-1 font-mono text-[12px] text-ink">{approval.summary}</p>
-      <p className="mt-2 text-[12.5px] leading-5 text-muted">{approval.reason}</p>
+    <div
+      role="group"
+      aria-label="Approval needed"
+      aria-live="assertive"
+      className={cn(
+        "rounded-xl border bg-paper p-4 shadow-[0_8px_24px_-16px_rgb(90_50_30/0.5)]",
+        approval.tier === "irreversible" ? "border-accent" : "border-accent/40",
+      )}
+    >
+      <p className="flex items-center gap-1.5 text-[12px] font-medium text-accent-ink">
+        <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+        Needs your decision
+        <span className="ml-auto rounded-full border border-hairline px-2 py-px font-normal text-muted">{tier.label}</span>
+      </p>
+      <p className="mt-2 font-display text-[20px] leading-tight text-ink">Aethel wants to {verb}</p>
+      <p className="mt-2 break-all rounded-md border border-hairline bg-well px-2 py-1.5 font-mono text-[12px] text-ink">{approval.summary}</p>
+      {approval.reason && <p className="mt-2 text-[12.5px] leading-5 text-ink-2">{approval.reason}</p>}
+      <p className="mt-1 text-[12px] leading-5 text-muted">{tier.hint}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => decideApproval(approval.id, "allow_once")}>Allow once</Button>
         {approval.tier !== "irreversible" && (

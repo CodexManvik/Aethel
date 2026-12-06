@@ -45,7 +45,7 @@ export function PromptBox({ onSend, onStop, streaming, placeholder = "Say someth
         onClick={() => setMode((m) => (m === "task" ? "chat" : "task"))}
         className={cn(
           "mb-0.5 flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11.5px] transition-colors",
-          mode === "task" ? "border-accent/50 bg-accent-soft text-accent" : "border-hairline text-muted hover:text-ink",
+          mode === "task" ? "border-accent/50 bg-accent-soft text-accent-ink" : "border-hairline text-muted hover:text-ink",
         )}
       >
         <ListChecks size={13} /> Task

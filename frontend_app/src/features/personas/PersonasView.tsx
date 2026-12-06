@@ -72,7 +72,7 @@ function Steps({ at }: { at: number }) {
     <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] uppercase tracking-[0.12em]" aria-label="Steps">
       {STEPS.map((s, i) => (
         <li key={s} aria-current={i === at ? "step" : undefined}
-          className={cn(i === at ? "text-accent" : "text-muted")}>
+          className={cn(i === at ? "text-accent-ink" : "text-muted")}>
           {i + 1}. {s}
         </li>
       ))}
