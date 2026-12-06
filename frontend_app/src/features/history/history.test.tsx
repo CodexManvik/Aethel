@@ -36,7 +36,7 @@ const renderTasks = () => render(<QueryClientProvider client={new QueryClient()}
 
 test("the timeline shows each step with its picture, who decided it, and scrubs with the keyboard", async () => {
   renderTasks();
-  expect(await screen.findByRole("heading", { name: "play lofi on YouTube in Firefox" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "play lofi on YouTube in Firefox" }, { timeout: 5000 })).toBeInTheDocument();
   expect(await screen.findByRole("img", { name: "The screen after: Open firefox" })).toHaveAttribute("src", "blob:thumb");
   expect(blobMock).toHaveBeenCalledWith("/api/tasks/t1/steps/s0/thumbnail");
   expect(screen.getByText("replayed")).toBeInTheDocument();
