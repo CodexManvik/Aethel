@@ -71,7 +71,7 @@ test("a finished task that wrote files offers undo, and asks before restoring", 
   renderTasks();
   await userEvent.click(await screen.findByRole("button", { name: "Undo file changes" }));
   expect(apiMock).not.toHaveBeenCalledWith("/api/tasks/t1/rollback", expect.anything());
-  expect(screen.getByText(/Put back 1 file/)).toBeInTheDocument();
+  expect(screen.getByText(/Put back 1 file change/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Keep them" }));
   expect(screen.getByRole("button", { name: "Undo file changes" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Undo file changes" }));

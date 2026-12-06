@@ -34,9 +34,14 @@ export function approvalVerb(tool: string): string {
 
 const TIER: Record<ApprovalUi["tier"], { label: string; hint: string }> = {
   read: { label: "Looks only", hint: "Nothing on your computer changes." },
-  write: { label: "Changes something", hint: "You can undo file changes from the task panel." },
+  write: { label: "Changes something", hint: "" },
   irreversible: { label: "Can't be undone", hint: "Only this one time: it can't be granted for the whole task." },
 };
+
+/** Only file saves can be put back by "Undo file changes"; say so only for those. */
+const FILE_WRITES = /^fs_write$|_save$/;
+const writeHint = (tool: string) =>
+  FILE_WRITES.test(tool) ? "You can undo file changes after the task." : "Aethel can't undo this one afterwards.";
 
 export function ApprovalCard({ approval }: { approval: ApprovalUi }) {
   const verb = approvalVerb(approval.tool);
@@ -62,7 +67,7 @@ export function ApprovalCard({ approval }: { approval: ApprovalUi }) {
       <p className="mt-2 font-display text-[20px] leading-tight text-ink">Aethel wants to {verb}</p>
       <p className="mt-2 break-all rounded-md border border-hairline bg-well px-2 py-1.5 font-mono text-[12px] text-ink">{approval.summary}</p>
       {approval.reason && <p className="mt-2 text-[12.5px] leading-5 text-ink-2">{approval.reason}</p>}
-      <p className="mt-1 text-[12px] leading-5 text-muted">{tier.hint}</p>
+      <p className="mt-1 text-[12px] leading-5 text-muted">{approval.tier === "write" ? writeHint(approval.tool) : tier.hint}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => decideApproval(approval.id, "allow_once")}>Allow once</Button>
         {approval.tier !== "irreversible" && (

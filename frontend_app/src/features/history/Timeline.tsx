@@ -71,7 +71,7 @@ export function Timeline({ task }: { task: TaskRecord }) {
           <Undo2 size={14} aria-hidden="true" className="text-muted" />
           {confirmUndo ? (
             <>
-              <span>Put back {undoable} file{undoable === 1 ? "" : "s"} as they were before this task?</span>
+              <span>Put back {undoable} file change{undoable === 1 ? "" : "s"} as they were before this task?</span>
               <Button variant="primary" className="ml-auto h-8" onClick={async () => {
                 try {
                   const n = await rollbackTask(task.id);
@@ -85,7 +85,7 @@ export function Timeline({ task }: { task: TaskRecord }) {
             </>
           ) : (
             <>
-              <span>This task wrote {undoable} file{undoable === 1 ? "" : "s"}.</span>
+              <span>This task made {undoable} file change{undoable === 1 ? "" : "s"}.</span>
               <Button className="ml-auto h-8" onClick={() => setConfirmUndo(true)}>Undo file changes</Button>
             </>
           )}
