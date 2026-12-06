@@ -12,7 +12,7 @@ import { DownloadButton, useDownloads } from "./Downloads";
 import { Section } from "./Section";
 import { useUpdateSettings } from "./useSettings";
 
-const selectClass = "h-9 w-64 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink outline-none focus:border-muted";
+const selectClass = "h-9 w-64 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink focus:border-muted";
 const why = (e: unknown) => (e instanceof Error && e.message ? e.message : "That didn't work.");
 
 const LABELS: [RegExp, string][] = [[/^gemini:/, "Gemini "], [/^openrouter:/, "OpenRouter "], [/^openai:/, "your image server: "],
@@ -132,7 +132,7 @@ export function ImagesSection({ settings }: { settings: AppSettings }) {
             <Button onClick={() => save({ comfyui: { base_url: comfy.base_url.trim(), workflow_path: comfy.workflow_path.trim() } }, "ComfyUI saved")}>Save</Button>
           </div>
           {check && (
-            <p role="status" className={`text-[12px] ${check.ok ? "text-muted" : "text-accent"}`}>
+            <p role="status" className={`text-[12px] ${check.ok ? "text-muted" : "text-accent-ink"}`}>
               {check.ok ? `Uses ${check.placeholders.map((p) => `{{${p}}}`).join(", ")}${check.placeholders.includes("reference") ? "" : " (text only: faces may vary)"}.`
                 : check.error}
             </p>

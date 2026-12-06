@@ -67,7 +67,7 @@ function FaceCheck({ status }: { status: ImagesStatus }) {
       ) : (
         <Button className="w-fit" onClick={() => start.mutate()}>Download the face check</Button>
       )}
-      {status.error && <p role="alert" className="text-[12px] text-accent">{status.error}</p>}
+      {status.error && <p role="alert" className="text-[12px] text-accent-ink">{status.error}</p>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function Faces({ persona }: { persona: Persona }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {noBackend && <p className="text-[12.5px] text-accent">{status.why_not}</p>}
+      {noBackend && <p className="text-[12.5px] text-accent-ink">{status.why_not}</p>}
       {faces.length > 0 ? (
         <>
           <p className="text-[12.5px] text-muted">Pick the face that is {persona.name}.</p>

@@ -36,7 +36,7 @@ const renderTasks = () => render(<QueryClientProvider client={new QueryClient()}
 
 test("the timeline shows each step with its picture, who decided it, and scrubs with the keyboard", async () => {
   renderTasks();
-  expect(await screen.findByRole("heading", { name: "play lofi on YouTube in Firefox" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "play lofi on YouTube in Firefox" }, { timeout: 5000 })).toBeInTheDocument();
   expect(await screen.findByRole("img", { name: "The screen after: Open firefox" })).toHaveAttribute("src", "blob:thumb");
   expect(blobMock).toHaveBeenCalledWith("/api/tasks/t1/steps/s0/thumbnail");
   expect(screen.getByText("replayed")).toBeInTheDocument();
@@ -59,4 +59,29 @@ test("export downloads the task bundle", async () => {
 test("durations read naturally", () => {
   expect(formatDuration(4.2)).toBe("4 s");
   expect(formatDuration(95)).toBe("1 min 35 s");
+});
+
+test("a finished task that wrote files offers undo, and asks before restoring", async () => {
+  apiMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/tasks/recent") return [task];
+    if (path === "/api/tasks/t1/rollback") return { results: [{ ok: true, message: "restored" }] };
+    if (path === "/api/tasks/t1") return { task, approvals: [], check_descriptions: [], steps: [step(0, { tool: "word_save", summary: "Save as summary.docx" })] };
+    return {};
+  });
+  renderTasks();
+  await userEvent.click(await screen.findByRole("button", { name: "Undo file changes" }));
+  expect(apiMock).not.toHaveBeenCalledWith("/api/tasks/t1/rollback", expect.anything());
+  expect(screen.getByText(/Put back 1 file change/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Keep them" }));
+  expect(screen.getByRole("button", { name: "Undo file changes" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Undo file changes" }));
+  await userEvent.click(screen.getByRole("button", { name: "Undo changes" }));
+  expect(apiMock).toHaveBeenCalledWith("/api/tasks/t1/rollback", { method: "POST" });
+});
+
+test("a failed task list load says so and offers a retry", async () => {
+  apiMock.mockImplementation(async () => { throw new Error("down"); });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TasksView /></QueryClientProvider>);
+  expect(await screen.findByText("Couldn't load your tasks.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

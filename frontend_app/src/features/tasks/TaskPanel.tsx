@@ -20,7 +20,7 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 function Note({ text }: { text: string }) {
-  return <li data-note="true" className="pl-3.5 text-[11.5px] italic text-faint">{text}</li>;
+  return <li data-note="true" className="pl-3.5 text-[11.5px] italic text-muted">{text}</li>;
 }
 
 export function TaskPanel() {
@@ -38,12 +38,17 @@ export function TaskPanel() {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 24 }}
           transition={{ type: "spring", stiffness: 260, damping: 30 }}
-          className="flex w-[320px] shrink-0 flex-col gap-5 overflow-y-auto border-l border-hairline bg-canvas px-5 py-6"
+          className="flex w-[360px] shrink-0 flex-col gap-5 overflow-y-auto border-l border-hairline bg-canvas px-5 py-6"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10.5px] uppercase tracking-[0.14em] text-faint">Task · {STATE_LABEL[task.state]}</p>
-              <h2 className="mt-1.5 font-display text-[22px] leading-tight text-ink">{task.goal}</h2>
+              <p role="status" className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-px text-[11.5px]",
+                task.state === "waiting_approval" || task.state === "failed" ? "border-accent/50 text-accent-ink"
+                  : task.state === "done" ? "border-ok/50 text-ok" : "border-hairline text-muted")}>
+                {!TERMINAL_STATES.includes(task.state) && task.state !== "paused" && <span className="breathe size-1.5 rounded-full bg-current" aria-hidden="true" />}
+                {STATE_LABEL[task.state]}
+              </p>
+              <h2 className="mt-2 font-display text-[22px] leading-tight text-ink">{task.goal}</h2>
             </div>
             <IconButton label="Close task panel" onClick={close}><X size={15} /></IconButton>
           </div>
@@ -68,17 +73,18 @@ export function TaskPanel() {
 
           {(task.steps.length > 0 || task.notes.length > 0) && (
             <section>
-              <p className="mb-2 text-[10.5px] uppercase tracking-[0.14em] text-faint">Activity</p>
+              <h3 className="mb-2 text-[12px] font-medium text-muted">Activity</h3>
               <ul className="flex flex-col gap-1.5">
                 {task.steps.map((s, i) => (
                   <Fragment key={s.id}>
                     {task.notes.filter((n) => n.at === i).map((n, j) => <Note key={`n${i}-${j}`} text={n.text} />)}
                     <li className="flex items-baseline gap-2 text-[12px]">
                       <span className={cn("size-1.5 shrink-0 rounded-full",
-                        s.ok === null ? "breathe bg-faint" : s.ok ? "bg-ink" : "bg-accent")} />
+                        s.ok === null ? "breathe bg-faint" : s.ok ? "bg-ink" : "bg-accent")} aria-hidden="true" />
+                      <span className="sr-only">{s.ok === null ? "in progress" : s.ok ? "worked" : "failed"}</span>
                       <span className="shrink-0 font-mono text-muted">{s.tool}</span>
                       <span className="min-w-0 truncate text-ink" title={s.summary}>{s.summary}</span>
-                      {s.durationMs !== null && <span className="ml-auto shrink-0 text-faint">{s.durationMs} ms</span>}
+                      {s.durationMs !== null && <span className="ml-auto shrink-0 tabular text-muted">{s.durationMs} ms</span>}
                     </li>
                   </Fragment>
                 ))}
@@ -89,12 +95,12 @@ export function TaskPanel() {
 
           {task.checks.length > 0 && (
             <section>
-              <p className="mb-2 text-[10.5px] uppercase tracking-[0.14em] text-faint">Checks</p>
+              <h3 className="mb-2 text-[12px] font-medium text-muted">Checks</h3>
               <ul className="flex flex-col gap-1.5">
                 {task.checks.map((c) => (
                   <li key={c.description} data-passed={c.passed === null ? "pending" : String(c.passed)}
                     className="flex items-baseline gap-2 text-[12px]">
-                    <span className={cn("shrink-0", c.passed ? "text-ink" : c.passed === false ? "text-accent" : "text-faint")}>
+                    <span className={cn("shrink-0", c.passed ? "text-ink" : c.passed === false ? "text-accent-ink" : "text-faint")}>
                       {c.passed ? <Check size={12} /> : c.passed === false ? <X size={12} /> : "·"}
                     </span>
                     <span className="text-muted">{c.description}</span>
@@ -107,7 +113,7 @@ export function TaskPanel() {
           {(task.summary || task.error) && (
             <div className="font-voice text-[15px] leading-6 text-ink-2">
               {task.summary && <p>{task.summary}</p>}
-              {task.error && <p className="mt-1 font-sans text-[12.5px] text-accent">{task.error}</p>}
+              {task.error && <p role="alert" className="mt-1 font-sans text-[12.5px] text-accent-ink">{task.error}</p>}
             </div>
           )}
 

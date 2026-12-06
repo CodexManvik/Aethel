@@ -91,7 +91,7 @@ export function CallView() {
       <div className="flex min-h-[120px] max-w-xl flex-col items-center gap-3 text-center">
         {speaking && <div className="font-voice text-[22px] leading-8 text-ink"><InkText text={speaking} /></div>}
         {lastUser && <p className="text-[13px] text-muted">{lastUser}</p>}
-        {error && <p role="alert" className="text-[13px] text-accent">{error}</p>}
+        {error && <p role="alert" className="text-[13px] text-accent-ink">{error}</p>}
       </div>
       <TaskStrip conversationId={conversationId} />
       <div className="flex flex-col items-center gap-3">

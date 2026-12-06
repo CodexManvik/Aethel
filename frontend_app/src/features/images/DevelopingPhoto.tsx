@@ -65,7 +65,7 @@ export function DevelopingPhoto({ photo }: { photo: UiPhoto }) {
       <div className="mt-3 flex items-center gap-3 font-sans text-[12.5px] text-muted" data-testid="photo-failed">
         <span>{photo.stale || gone ? "The photo was interrupted and can't be redone." : "The photo didn't come out."}</span>
         {!photo.stale && !gone && (
-          <button type="button" disabled={retrying} className="text-accent underline underline-offset-2 disabled:opacity-50"
+          <button type="button" disabled={retrying} className="text-accent-ink underline underline-offset-2 disabled:opacity-50"
             onClick={retry}>
             Try again
           </button>

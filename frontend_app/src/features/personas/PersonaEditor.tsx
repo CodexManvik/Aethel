@@ -97,7 +97,7 @@ export function PersonaEditor({ persona, onBack }: { persona: Persona; onBack():
         <Block key={s} title={s} hint={HINTS[s]}>
           <textarea aria-label={s} value={sections[s] ?? ""} rows={s === "Personality" ? 6 : 4}
             onChange={(e) => { setSections((cur) => ({ ...cur, [s]: e.target.value })); queue({ sections: { [s]: e.target.value } }); }}
-            className="w-full rounded-lg border border-hairline bg-paper p-3 text-[13.5px] leading-6 text-ink outline-none focus:border-muted" />
+            className="w-full rounded-lg border border-hairline bg-paper p-3 text-[13.5px] leading-6 text-ink focus:border-muted" />
         </Block>
       ))}
 

@@ -55,7 +55,7 @@ export function DownloadButton({ name, label, done, onDone }: { name: DownloadNa
       ) : (
         <Button disabled={start.isPending} onClick={() => start.mutate()}>{label}</Button>
       )}
-      {item.error && <p role="alert" className="max-w-xs text-right text-[12px] text-accent">{item.error}</p>}
+      {item.error && <p role="alert" className="max-w-xs text-right text-[12px] text-accent-ink">{item.error}</p>}
     </div>
   );
 }

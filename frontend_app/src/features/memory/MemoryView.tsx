@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
+import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
 import { FactsTab } from "./FactsTab";
 import { NotesTab } from "./NotesTab";
@@ -31,12 +32,14 @@ const ORDER = { quarantined: 0, approved: 1, deprecated: 2 };
 export function MemoryView() {
   const [tab, setTab] = useState<TabId>("facts");
   const refs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
-  const { data: skills = [] } = useSkills();
+  const { data: skills = [], isPending: skillsPending, isError: skillsError, refetch: refetchSkills } = useSkills();
   const { data: s1 } = useQuery({
     queryKey: ["memory", "system1"],
     queryFn: () => api<{ status: string }>("/api/memory/system1"),
     refetchInterval: 5000, // the model downloads and loads in the background after launch
   });
+  const compiled = skills.filter((s) => s.macro === "compiled" && s.status === "approved").length;
+  const waiting = skills.filter((s) => s.status === "quarantined").length;
   const sorted = [...skills].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.runs - a.runs);
 
   // Tabs pattern: arrow keys move between tabs, Home/End jump to the ends.
@@ -80,12 +83,27 @@ export function MemoryView() {
             <FactsTab />
           ) : tab === "notes" ? (
             <NotesTab />
+          ) : skillsPending ? (
+            <div role="status" aria-label="Loading skills" className="grid gap-4 py-4">
+              {[0, 1].map((i) => <div key={i} className="breathe h-28 rounded-xl bg-well" />)}
+            </div>
+          ) : skillsError ? (
+            <div role="alert" className="flex items-center gap-3 py-6 text-[14px] text-ink-2">
+              Couldn't load your skills.
+              <Button className="h-8" onClick={() => void refetchSkills()}>Try again</Button>
+            </div>
           ) : sorted.length === 0 ? (
             <p className="py-6 font-voice text-[15px] text-muted">
               No skills yet. After a task succeeds, Aethel writes down how it did it and reuses that next time.
             </p>
           ) : (
-            <div className="grid gap-4 py-4">{sorted.map((s) => <SkillCard key={s.id} skill={s} />)}</div>
+            <>
+              <p className="pt-4 text-[13px] text-muted">
+                {skills.length} skill{skills.length === 1 ? "" : "s"} learned. {compiled} {compiled === 1 ? "replays" : "replay"} without thinking
+                {waiting > 0 ? `, and ${waiting} ${waiting === 1 ? "is" : "are"} waiting for your approval` : ""}.
+              </p>
+              <div className="grid gap-4 py-4">{sorted.map((s) => <SkillCard key={s.id} skill={s} />)}</div>
+            </>
           )}
         </div>
       </div>
