@@ -1,0 +1,19 @@
+# Tooling config only: the backend is run from source (backend/), not installed as a package.
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend_app", "models"]
+
+[tool.ruff.lint]
+# Real errors only (syntax, undefined names, unused imports/variables). Style rules are left off on purpose.
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["desktop: needs a real Windows desktop session (run manually)"]
