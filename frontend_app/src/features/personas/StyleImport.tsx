@@ -59,7 +59,7 @@ export function StyleImport({ persona }: { persona: Persona }) {
       <div className="flex flex-col gap-3">
         <p className="text-[12.5px] text-muted">From {found.messages} messages by {found.speaker}. Edit it before saving.</p>
         <textarea aria-label="Style directive" value={directive} onChange={(e) => setDirective(e.target.value)} rows={4}
-          className="w-full rounded-lg border border-hairline bg-paper p-3 text-[13.5px] leading-6 text-ink outline-none focus:border-muted" />
+          className="w-full rounded-lg border border-hairline bg-paper p-3 text-[13.5px] leading-6 text-ink focus:border-muted" />
         <div className="flex gap-2">
           <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>Save style</Button>
           <Button onClick={reset}>Cancel</Button>

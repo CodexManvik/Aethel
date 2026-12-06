@@ -36,7 +36,7 @@ export function PromptBox({ onSend, onStop, streaming, placeholder = "Say someth
         e.preventDefault();
         submit();
       }}
-      className="mx-auto mb-6 flex w-full max-w-3xl items-end gap-3 rounded-[14px] border border-hairline bg-paper px-4 py-3 transition-colors duration-[var(--dur-fast)] focus-within:border-muted"
+      className="mx-auto mb-6 flex w-full max-w-3xl items-end gap-3 rounded-[14px] border border-hairline bg-paper px-4 py-3 transition-colors duration-[var(--dur-fast)] focus-within:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--ring)]"
     >
       <button
         type="button"

@@ -12,7 +12,7 @@ import { DownloadButton, useDownloads } from "./Downloads";
 import { Section } from "./Section";
 import { useUpdateSettings } from "./useSettings";
 
-const selectClass = "h-9 w-64 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink outline-none focus:border-muted";
+const selectClass = "h-9 w-64 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink focus:border-muted";
 const why = (e: unknown) => (e instanceof Error && e.message ? e.message : "That didn't work.");
 
 const LABELS: [RegExp, string][] = [[/^gemini:/, "Gemini "], [/^openrouter:/, "OpenRouter "], [/^openai:/, "your image server: "],

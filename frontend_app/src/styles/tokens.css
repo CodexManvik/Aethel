@@ -5,11 +5,18 @@
   --well: #ece6da;
   --ink: #1d1b17;
   --ink-2: #2a2620;
-  --muted: #7a746a;
-  --faint: #a39b8e;
+  --muted: #6b655b;
+  --faint: #766f63;
   --hairline: #e2dccf;
   --accent: #c2553a;
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --accent-ink: #a8432a; /* the accent as text: 5.7:1 on paper */
+  --ok: #46684a;
+  --ok-soft: color-mix(in oklab, var(--ok) 12%, transparent);
+  --ring: color-mix(in oklab, var(--accent) 70%, var(--ink));
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
   --grain-opacity: 0.06;
   --grain-blend: multiply;
   --lift: 0 18px 40px -18px rgb(90 50 30 / 0.45);
@@ -27,9 +34,12 @@
   --ink: #ece6da;
   --ink-2: #e4ddcf;
   --muted: #9a9285;
-  --faint: #7d766b;
+  --faint: #8f887c;
   --hairline: #2c2823;
   --accent: #e07a5f;
+  --accent-ink: #e98c72;
+  --ok: #8fb592;
+  --ring: #f0b4a2;
   --grain-opacity: 0.05;
   --grain-blend: screen;
   --lift: 0 18px 40px -18px rgb(0 0 0 / 0.6);
