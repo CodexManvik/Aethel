@@ -99,7 +99,7 @@ export function MemoryView() {
           ) : (
             <>
               <p className="pt-4 text-[13px] text-muted">
-                {skills.length} skill{skills.length === 1 ? "" : "s"} learned. {compiled} in use {compiled === 1 ? "replays" : "replay"} without thinking
+                {skills.length} skill{skills.length === 1 ? "" : "s"} learned. {compiled} {compiled === 1 ? "replays" : "replay"} without thinking
                 {waiting > 0 ? `, and ${waiting} ${waiting === 1 ? "is" : "are"} waiting for your approval` : ""}.
               </p>
               <div className="grid gap-4 py-4">{sorted.map((s) => <SkillCard key={s.id} skill={s} />)}</div>

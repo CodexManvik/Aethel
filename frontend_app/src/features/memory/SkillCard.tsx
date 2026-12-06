@@ -35,7 +35,7 @@ export function SkillCard({ skill }: { skill: Skill }) {
             <TriangleAlert size={12} aria-hidden="true" />replay stopped working, thinking it through again
           </span>
         )}
-        <Sparkline values={history} label={`Durations, first to latest: ${history.map((d) => `${Math.round(d)} s`).join(", ")}`} />
+        <span className="sm:ml-auto"><Sparkline values={history} label={`Durations, first to latest: ${history.map((d) => `${Math.round(d)} s`).join(", ")}`} /></span>
       </div>
       <details className="mt-3 text-[13px] text-ink-2">
         <summary className="cursor-pointer rounded-sm text-muted hover:text-ink">Steps{skill.pitfalls.length ? " and pitfalls" : ""}</summary>

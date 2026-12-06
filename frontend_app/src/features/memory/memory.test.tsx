@@ -40,6 +40,7 @@ test("skill cards show runs, success and a duration sparkline; waiting skills co
   expect(within(haiku).queryByText("replays without thinking")).not.toBeInTheDocument();
   expect(within(haiku).getByRole("img", { name: "Durations, first to latest: 48 s, 12 s, 4 s" })).toBeInTheDocument();
   expect(screen.getByText(/System 1 is ready/)).toBeInTheDocument();
+  expect(screen.getByText(/2 skills learned\. 0 replay without thinking, and 1 is waiting for your approval\./)).toBeInTheDocument();
 });
 
 test("approve and retire send a PATCH", async () => {

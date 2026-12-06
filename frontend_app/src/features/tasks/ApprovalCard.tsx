@@ -52,10 +52,12 @@ export function ApprovalCard({ approval }: { approval: ApprovalUi }) {
         approval.tier === "irreversible" ? "border-accent" : "border-accent/40",
       )}
     >
-      <p className="flex items-center gap-1.5 text-[12px] font-medium text-accent-ink">
-        <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
-        Needs your decision
-        <span className="ml-auto rounded-full border border-hairline px-2 py-px font-normal text-muted">{tier.label}</span>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+        <span className="inline-flex items-center gap-1.5 font-medium text-accent-ink">
+          <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+          Needs your decision
+        </span>
+        <span className="rounded-full border border-hairline px-2 py-px text-muted">{tier.label}</span>
       </p>
       <p className="mt-2 font-display text-[20px] leading-tight text-ink">Aethel wants to {verb}</p>
       <p className="mt-2 break-all rounded-md border border-hairline bg-well px-2 py-1.5 font-mono text-[12px] text-ink">{approval.summary}</p>

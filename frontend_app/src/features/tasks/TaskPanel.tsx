@@ -38,12 +38,17 @@ export function TaskPanel() {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 24 }}
           transition={{ type: "spring", stiffness: 260, damping: 30 }}
-          className="flex w-[320px] shrink-0 flex-col gap-5 overflow-y-auto border-l border-hairline bg-canvas px-5 py-6"
+          className="flex w-[360px] shrink-0 flex-col gap-5 overflow-y-auto border-l border-hairline bg-canvas px-5 py-6"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10.5px] uppercase tracking-[0.14em] text-faint">Task · {STATE_LABEL[task.state]}</p>
-              <h2 className="mt-1.5 font-display text-[22px] leading-tight text-ink">{task.goal}</h2>
+              <p role="status" className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-px text-[11.5px]",
+                task.state === "waiting_approval" || task.state === "failed" ? "border-accent/50 text-accent-ink"
+                  : task.state === "done" ? "border-ok/50 text-ok" : "border-hairline text-muted")}>
+                {!TERMINAL_STATES.includes(task.state) && task.state !== "paused" && <span className="breathe size-1.5 rounded-full bg-current" aria-hidden="true" />}
+                {STATE_LABEL[task.state]}
+              </p>
+              <h2 className="mt-2 font-display text-[22px] leading-tight text-ink">{task.goal}</h2>
             </div>
             <IconButton label="Close task panel" onClick={close}><X size={15} /></IconButton>
           </div>

@@ -68,6 +68,14 @@ test("irreversible approvals can't be granted for the whole task", () => {
   expect(screen.queryByRole("button", { name: "Allow for this task" })).not.toBeInTheDocument();
 });
 
+test("an approval names its risk tier so the user can weigh it", () => {
+  useTasks.setState({ tasks: { t1: task({ approvals: [{ ...task().approvals[0], tier: "irreversible" }] }) } });
+  render(<TaskPanel />);
+  const group = screen.getByRole("group", { name: "Approval needed" });
+  expect(within(group).getByText("Can't be undone")).toBeInTheDocument();
+  expect(within(group).getByText("Needs your decision")).toBeInTheDocument();
+});
+
 test("pause and cancel send task_control; a paused task offers resume", async () => {
   useTasks.setState({ tasks: { t1: task({ state: "running", approvals: [] }) } });
   const { rerender } = render(<TaskPanel />);
