@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/CodexManvik/Aethel/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/CodexManvik/Aethel?include_prereleases&label=release"></a>
+  <a href="https://github.com/CodexManvik/Aethel/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CodexManvik/Aethel/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-blue">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green"></a>
 </p>
@@ -82,7 +83,9 @@ Replayed steps still go through every permission check and approval.
 
 <p align="center"><img src="docs/screenshots/06-memory-skills.webp" alt="Skills on the Memory page, one waiting for approval and one that replays without the language model" width="900"></p>
 
-Laya downloads once (about 1.7 GB) and runs on the CPU. Until it's ready, Aethel simply behaves as before.
+Macros are only compiled when the last three successful runs of a skill took the same sequence of actions on the same named controls; [how this works exactly](docs/MACROS.md).
+
+Laya downloads once (about 1.7 GB) and runs on the CPU. Until it's ready, Aethel simply behaves as before. One of its jobs is a yes/no **act-vs-chat classifier** that decides whether a chat message is a request to do something on the computer. It was tested on a small hand-written set (48 messages, 24 held out): 22 of 24 held-out messages were classified correctly (always guessing "chat" would get 13 of 24). That set is small, so treat it as a sanity check, not a benchmark; the confusion matrix is in [docs/EVAL.md](docs/EVAL.md).
 
 ### Replay any task
 
@@ -168,6 +171,8 @@ Set `AETHEL_MCP=0` to turn computer control off.
 
 **Tests**
 
+The backend has 981 tests (978 passed and 3 skipped on the last full run; `pytest --collect-only` counts them) and the frontend has 179 vitest tests. CI (`.github/workflows/ci.yml`) runs ruff, the backend suite and the frontend suite.
+
 ```powershell
 .venv\Scripts\python -m pip install pytest pytest-asyncio
 cd backend; ..\.venv\Scripts\python -m pytest; cd ..
@@ -199,7 +204,7 @@ docs/                  specs, plans and third-party licences
 
 Aethel is in beta, and these parts aren't finished:
 
-- **Evaluation:** this is still to come. Macros have only been tried on small tasks so far, and several thresholds (end of turn, face check, style recall) are marked "not measured" in Settings until they're calibrated. The harnesses are `scripts/eval_*.py`. Some call paid providers.
+- **Evaluation:** thin so far. The act-vs-chat classifier has a small held-out check and macro replay has only been compared with a normal run using a mock model and fake tools, not on real tasks or real model latency (see [docs/EVAL.md](docs/EVAL.md)). Several thresholds (end of turn, face check, style recall) are marked "not measured" in Settings until they're calibrated. The harnesses are `scripts/eval_*.py`. Some call paid providers.
 - **First-run onboarding:** still to come.
 - **Code signing:** the installer isn't signed yet.
 - **Platforms:** Windows only.

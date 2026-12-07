@@ -77,8 +77,9 @@ def default_roles() -> dict[str, list[RouteEntry]]:
 
 class System1Settings(BaseModel):
     enabled: bool = True
-    # Measured by scripts/eval_s1_intent.py on eval/s1_intent.jsonl (2026-09-29, laya@68f27df):
-    # act at 0.5 was chosen on the dev half; held out: precision 0.91, recall 0.91, accuracy 0.92.
+    # Binary act-vs-chat classifier (not an intent router). Measured by scripts/eval_s1_intent.py on
+    # eval/s1_intent.jsonl (laya@68f27df): 0.5 was chosen on the dev half; held out (n=24, so +-0.1 or more):
+    # precision 10/11, recall 10/11, accuracy 22/24. Confusion matrix and baselines: docs/EVAL.md.
     auto_tasks: bool = True
     intent_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     # A wrong stop throws away the user's work, a missed one is one click (Cancel, Ctrl+Alt+Esc),
