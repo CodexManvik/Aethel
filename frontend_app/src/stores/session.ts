@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { ServerEvent } from "../lib/events";
 import type { FactChange, RecalledEpisode, RecalledFact, Source } from "../lib/events.gen";
+import { switchedText } from "../lib/providers";
 import type { Message, MessageStatus } from "../lib/types";
 import type { SocketStatus } from "../lib/ws";
 
@@ -64,6 +65,8 @@ export function toUiMessages(messages: Message[]): UiMessage[] {
       const recalled = m.meta?.context as Recalled | undefined;
       if (noted?.length) ui.noted = noted;
       if (recalled && (recalled.facts?.length || recalled.episodes?.length)) ui.recalled = recalled;
+      if (typeof m.meta?.error === "string") ui.error = m.meta.error;
+      if (typeof m.meta?.error_code === "string") ui.errorCode = m.meta.error_code;
       const sources = m.meta?.sources as Source[] | undefined;
       if (sources?.length) ui.sources = sources;
       const images = m.meta?.images as { id: string; persona_id: string; status: UiPhoto["status"]; score?: number | null;
@@ -141,7 +144,7 @@ export function applyEvent(data: SessionData, ev: ServerEvent): SessionData {
       if (ev.message_id && !has(ev.message_id)) return data;
       return {
         ...data,
-        notices: [...data.notices, notice(`${ev.from_provider} was unavailable, so ${ev.to_provider} answered instead.`)],
+        notices: [...data.notices, notice(switchedText(ev.from_provider, ev.to_provider))],
       };
     case "conversation_updated":
       return data;

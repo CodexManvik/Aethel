@@ -1417,12 +1417,14 @@
     },
     "ToolActivity": {
       "additionalProperties": false,
-      "description": "What a reply or task is doing on the web right now: 'Searching \"rain\"', 'Reading bbc.co.uk'.",
+      "description": "What a reply or task is doing right now: 'Searching \"rain\"', 'Reading bbc.co.uk', 'Thinking it through',\n'Groq is busy, trying again in 6 seconds'.",
       "properties": {
         "kind": {
           "enum": [
             "search",
-            "read"
+            "read",
+            "think",
+            "wait"
           ],
           "title": "Kind",
           "type": "string"

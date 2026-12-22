@@ -64,7 +64,7 @@ Safety is built into the task system:
 - **Undo:** **Undo file changes** restores the files a finished task wrote with its file and Office tools. Changes made through shell commands or by driving an app can't be undone this way.
 - **Emergency stop:** **Ctrl+Alt+Esc** stops every task at once, from any app.
 - **Limited tools:** only vetted tools are offered. The shell, registry and process tools in those servers are never exposed, because they would bypass your permissions.
-- **Your rules:** allowed folders and commands live in `~/.aethel/permissions.yaml`.
+- **Your rules:** choose the folders and commands tasks may use without asking in **Settings → Permissions** (kept in `~/.aethel/permissions.yaml`).
 
 While a task works on your screen, a soft ghost cursor shows where it's about to click.
 
@@ -113,6 +113,7 @@ Give each job its own model, with fallbacks in order.
 - **Pictures:** personas can send photos that keep their face, checked by an optional local face check.
 - **Calls:** hands-free voice conversations that you can interrupt.
 - **Web:** search and reading with citations, switchable per conversation.
+- **Ctrl+K:** find any screen, persona, learned skill or action by name.
 
 ### Dark theme
 
@@ -130,7 +131,7 @@ Give each job its own model, with fallbacks in order.
 1. Download `Aethel_<version>_x64-setup.exe` from [Releases](https://github.com/CodexManvik/Aethel/releases). You can check it against `SHA256SUMS.txt` with `Get-FileHash .\Aethel_*_x64-setup.exe`.
 2. Run it. It installs to Program Files and asks for admin rights once. The installer isn't code-signed yet, so Windows SmartScreen may warn you: choose **More info**, then **Run anyway**.
 3. Start Aethel. The first launch sets up its own Python and packages in `C:\Users\<you>\.aethel`. This happens once, takes about 3 minutes and 580 MB, and needs the internet.
-4. Open **Settings → Providers** and add a key (Groq, Gemini or OpenRouter) or your own endpoint. Or use **Settings → Local model** to run everything on this PC.
+4. Add a key (Groq, Gemini or OpenRouter), your own endpoint, or a model file on this PC. The first-run screens help with that (in releases after v2.0.0-beta.2), and it's all in **Settings** too.
 
 [Node.js](https://nodejs.org) is needed for the background browser and Desktop Commander. Without it they say so, and everything else works.
 
@@ -181,7 +182,7 @@ cd frontend_app\src-tauri; cargo test; cd ..\..
 
 ```
 frontend_app/          Tauri 2 and React desktop app
-  src/features/        conversation, tasks, memory, personas, images, call, settings
+  src/features/        conversation, tasks, memory, personas, images, call, settings, onboarding, palette
   src-tauri/           Rust shell, first-run setup, global stop key
 backend/aethel/        FastAPI backend
   chat/ context/       conversations and what goes into each prompt
@@ -200,7 +201,6 @@ docs/                  specs, plans and third-party licences
 Aethel is in beta, and these parts aren't finished:
 
 - **Evaluation:** this is still to come. Macros have only been tried on small tasks so far, and several thresholds (end of turn, face check, style recall) are marked "not measured" in Settings until they're calibrated. The harnesses are `scripts/eval_*.py`. Some call paid providers.
-- **First-run onboarding:** still to come.
 - **Code signing:** the installer isn't signed yet.
 - **Platforms:** Windows only.
 

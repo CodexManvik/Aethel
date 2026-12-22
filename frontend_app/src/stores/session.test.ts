@@ -54,7 +54,7 @@ test("provider switches become gentle notices", () => {
     type: "provider_switched", role: "chat", from_provider: "groq:a", to_provider: "openrouter:b", reason: "429",
     message_id: null, task_id: null,
   });
-  expect(s.notices[0].text).toBe("groq:a was unavailable, so openrouter:b answered instead.");
+  expect(s.notices[0].text).toBe("Groq was unavailable, so OpenRouter answered instead.");
 });
 
 test("provider_switched for another conversation's message is ignored", () => {
@@ -187,4 +187,10 @@ test("toUiMessages maps remembered and recalled meta", () => {
   expect(u.noted?.[0].undone).toBe(true);
   expect(a.recalled?.episodes[0].conversation_id).toBe("c0");
   expect(toUiMessages([{ id: "x", conversation_id: "c", role: "assistant", content: "", status: "complete", created_at: "", meta: {} }])[0].recalled).toBeUndefined();
+});
+
+test("a failed reply loaded from the server keeps its reason", () => {
+  const [ui] = toUiMessages([{ id: "a1", conversation_id: "c1", role: "assistant", content: "", status: "error",
+    meta: { error: "groq:m: HTTP 400: tool_use_failed", error_code: "provider_error" }, created_at: "" }]);
+  expect(ui).toMatchObject({ status: "error", error: "groq:m: HTTP 400: tool_use_failed", errorCode: "provider_error" });
 });

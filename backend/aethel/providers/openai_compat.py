@@ -1,14 +1,16 @@
 """One client for every OpenAI-compatible endpoint (Groq, Gemini, OpenRouter,
 custom servers and local llama.cpp)."""
+import re
 from typing import AsyncIterator
 
 import httpx
 import openai
 from openai import AsyncOpenAI
 
-from .base import (ChatMessage, ProviderError, StreamDone, StreamEvent, TextDelta, ToolCall, ToolCallsReady, ToolSpec,
-                   Usage)
+from .base import (ChatMessage, ProviderError, ReasoningDelta, StreamDone, StreamEvent, TextDelta, ToolCall,
+                   ToolCallsReady, ToolSpec, Usage, retry_seconds)
 
+MAX_ERROR_CHARS = 500  # Groq says how long to wait after ~200 characters of who and what
 RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 # Endpoints that rejected stream_options this session (providers are built per call, so it's module state).
 NO_USAGE_OPTION: set[str] = set()
@@ -25,8 +27,45 @@ def _error_text(exc: openai.APIStatusError) -> str:
     if isinstance(body, dict):
         err = body.get("error", body)
         if isinstance(err, dict) and err.get("message"):
-            return str(err["message"])[:300]
-    return str(exc)[:300]
+            return str(err["message"])[:MAX_ERROR_CHARS]
+    return str(exc)[:MAX_ERROR_CHARS]
+
+
+_TOO_LARGE = ("context_length_exceeded", "context length", "context size", "request too large", "maximum context",
+              "too many tokens", "reduce the length")
+_BAD_TOOL_CALL = ("tool_use_failed", "tool call validation failed", "failed to call a function",
+                  "tool choice is none, but model called a tool")
+
+
+def _code(body) -> str:
+    err = body.get("error", body) if isinstance(body, dict) else None
+    return str(err.get("code") or "") if isinstance(err, dict) else ""
+
+
+def _number(name: str, text: str) -> int | None:
+    m = re.search(rf"\b{name}:? (\d+)", text)
+    return int(m.group(1)) if m else None
+
+
+def _provider_error(label: str, text: str, body, status: int | None = None, headers=None) -> ProviderError:
+    """A provider's error, sorted into what can be done about it (base.ErrorKind)."""
+    low = f"{_code(body)} {text}".lower()
+    limit, requested = _number("Limit", text), _number("Requested", text)
+    never_fits = limit is not None and requested is not None and requested > limit
+    kind, retry_after = None, None
+    if status == 413 or never_fits or (status in (400, 422, 500, None) and any(p in low for p in _TOO_LARGE)):
+        kind = "too_large"  # waiting won't help; another model, or a shorter request, will
+    elif any(p in low for p in _BAD_TOOL_CALL):
+        kind = "bad_tool_call"
+    elif status == 429 or "rate limit" in low:
+        kind = "rate_limit"
+        try:
+            retry_after = float((headers or {}).get("retry-after") or "")
+        except ValueError:
+            retry_after = retry_seconds(text)
+    prefix = f"{label}: HTTP {status}: " if status is not None else f"{label}: "
+    return ProviderError(prefix + text, retryable=kind is not None or status is None or status in RETRYABLE_STATUS,
+                         status=status, kind=kind, retry_after=retry_after, limit=limit, requested=requested)
 
 
 def _wire_message(m: ChatMessage) -> dict:
@@ -114,6 +153,10 @@ class OpenAICompatProvider:
                 choice = chunk.choices[0]
                 delta = choice.delta
                 if delta is not None:
+                    # Groq and OpenRouter call it "reasoning", llama-server and DeepSeek "reasoning_content"
+                    thought = getattr(delta, "reasoning", None) or getattr(delta, "reasoning_content", None)
+                    if isinstance(thought, str) and thought:
+                        yield ReasoningDelta(thought)
                     if delta.content:
                         yield TextDelta(delta.content)
                     for tc in delta.tool_calls or []:
@@ -152,15 +195,12 @@ class OpenAICompatProvider:
                 ])
             yield StreamDone(finish, usage)
         except openai.APIStatusError as exc:
-            raise ProviderError(
-                f"{self.label}: HTTP {exc.status_code}: {_error_text(exc)}",
-                retryable=exc.status_code in RETRYABLE_STATUS,
-                status=exc.status_code,
-            ) from exc
+            raise _provider_error(self.label, _error_text(exc), exc.body, exc.status_code,
+                                  exc.response.headers) from exc
         except (openai.APIConnectionError, httpx.TransportError) as exc:  # timeouts, drops mid-stream
             raise ProviderError(f"{self.label}: {exc.__class__.__name__}", retryable=True) from exc
         except openai.APIError as exc:  # an error event inside the stream, e.g. OpenRouter's upstream failures
-            raise ProviderError(f"{self.label}: {str(exc)[:300]}", retryable=True) from exc
+            raise _provider_error(self.label, str(exc)[:MAX_ERROR_CHARS], exc.body) from exc
 
     async def list_models(self) -> list[str]:
         try:

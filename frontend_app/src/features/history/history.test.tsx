@@ -60,3 +60,23 @@ test("durations read naturally", () => {
   expect(formatDuration(4.2)).toBe("4 s");
   expect(formatDuration(95)).toBe("1 min 35 s");
 });
+
+test("a finished task's file changes can still be undone from here", async () => {
+  const usual = apiMock.getMockImplementation()!;
+  apiMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/tasks/t1") return { task, approvals: [], check_descriptions: [], steps: [
+      step(0, { tool: "fs_write", summary: "C:\\Users\\someone\\Documents\\Projects\\Aethel\\notes.txt" })] };
+    if (path === "/api/tasks/t1/rollback") return { results: [{ ok: true, message: "Restored" }] };
+    return usual(path, init);
+  });
+  renderTasks();
+  expect(await screen.findByText("…\\Aethel\\notes.txt")).toBeInTheDocument(); // the end of a long path is what matters
+  await userEvent.click(screen.getByRole("button", { name: "Undo file changes" }));
+  expect(apiMock).toHaveBeenCalledWith("/api/tasks/t1/rollback", { method: "POST" });
+});
+
+test("a task that wrote nothing offers no undo", async () => {
+  renderTasks();
+  await screen.findByRole("list", { name: "Steps" });
+  expect(screen.queryByRole("button", { name: "Undo file changes" })).toBeNull();
+});

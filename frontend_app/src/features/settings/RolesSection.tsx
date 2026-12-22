@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
+import { thinksFirst, why } from "../../lib/providers";
 import type { AppSettings, ProviderId, ProviderInfo, ProviderTestResult, RouteEntry } from "../../lib/types";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
@@ -44,6 +45,9 @@ function EntryRow({ entry, providers, privateMode, onChange, onMove, onRemove, c
   canUp: boolean;
   canDown: boolean;
 }) {
+  // Another provider doesn't have the old one's model: leave it to be chosen.
+  const moved = (provider: ProviderId): RouteEntry => ({ provider, model: provider === "local" ? "local" : "" });
+  const { data: models = [] } = useModels(entry.provider, false); // what ModelOptions fetched
   const [testing, setTesting] = useState(false);
   const test = async () => {
     setTesting(true);
@@ -51,6 +55,8 @@ function EntryRow({ entry, providers, privateMode, onChange, onMove, onRemove, c
       const r = await api<ProviderTestResult>("/api/providers/test", { method: "POST", body: JSON.stringify(entry) });
       if (r.ok) toast(`${entry.provider}:${entry.model} replied in ${r.latency_ms} ms`);
       else toast.error(r.error ?? "Test failed");
+    } catch (e) {
+      toast.error(why(e));
     } finally {
       setTesting(false);
     }
@@ -60,17 +66,22 @@ function EntryRow({ entry, providers, privateMode, onChange, onMove, onRemove, c
       <select
         aria-label="Provider"
         value={entry.provider}
-        onChange={(e) => onChange({ ...entry, provider: e.target.value as ProviderId })}
+        onChange={(e) => onChange(moved(e.target.value))}
         className="h-9 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink"
       >
         {providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
       </select>
       <input
         aria-label="Model"
+        placeholder="Choose or type a model"
         list={`models-${entry.provider}`}
         value={entry.model}
-        onChange={(e) => onChange({ ...entry, model: e.target.value })}
-        className={`${inputClass} w-64`}
+        onChange={(e) => {
+          const model = e.target.value;
+          const picked = models.includes(model); // from the list: its kind is known, so tick the box for them
+          onChange({ ...entry, model, ...(picked && thinksFirst(model) ? { reasoning: true } : {}) });
+        }}
+        className={`${inputClass} w-auto min-w-36 flex-1`}
       />
       <Button
         onClick={test}
@@ -87,9 +98,11 @@ function EntryRow({ entry, providers, privateMode, onChange, onMove, onRemove, c
         />
         Thinks before answering
       </label>
+      <span className="flex">
       <IconButton label="Move up" disabled={!canUp} onClick={() => onMove(-1)}><ArrowUp size={14} /></IconButton>
       <IconButton label="Move down" disabled={!canDown} onClick={() => onMove(1)}><ArrowDown size={14} /></IconButton>
       <IconButton label="Remove" onClick={onRemove}><X size={14} /></IconButton>
+      </span>
     </div>
   );
 }
@@ -133,7 +146,10 @@ function RoleEditor({ role, label, hint, initial, providers, privateMode }: {
           variant="primary"
           aria-label={`Save ${role} models`}
           disabled={draft.some((e) => !e.model.trim())}
-          onClick={() => update.mutate({ roles: { [role]: draft.map((e) => ({ ...e, model: e.model.trim() })) } }, { onSuccess: () => toast(`${label} models saved`) })}
+          onClick={() => update.mutate({ roles: { [role]: draft.map((e) => ({ ...e, model: e.model.trim() })) } }, {
+            onSuccess: () => toast(`${label} models saved`),
+            onError: (e) => toast.error(`${label} models weren't saved. ${why(e)}`),
+          })}
         >
           Save
         </Button>

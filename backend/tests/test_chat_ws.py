@@ -71,7 +71,7 @@ def test_no_provider_emits_error_and_marks_message():
             ws.send_json({"type": "user_message", "conversation_id": conv["id"], "text": "hi"})
             events = _receive_until_end(ws)
     error = next(e for e in events if e["type"] == "error")
-    assert error["code"] == "no_provider" and "no API key" in error["message"]
+    assert error["code"] == "no_provider" and "Add an API key" in error["message"]
     assert events[-1]["status"] == "error"
     assert svc.messages.list(conv["id"])[-1].status == "error"
 

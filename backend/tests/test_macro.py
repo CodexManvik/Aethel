@@ -211,3 +211,18 @@ def test_in_a_browser_the_same_words_on_another_site_are_drift_not_a_match():
     assert found is None and "isn't on the screen" in why
     # a desktop window title legitimately changes, so the default is unchanged: an exact match elsewhere still counts
     assert asyncio.run(macro.ground(target, elsewhere, None, 0.6, lambda a, b: 0.0))[0].ref == "e9"
+
+
+def test_the_memory_screen_gets_a_compiled_skills_template():
+    from fastapi.testclient import TestClient
+    from aethel.app import create_app
+    from aethel.services import build_services
+    from tests.fakes import FakeLocal
+    svc = build_services(local_llm=FakeLocal(up=False), mcp_servers=[])
+    draft = {"title": "Play a YouTube video", "apps": ["firefox"], "intent": "Play a video", "steps": ["Open Firefox"]}
+    skill, _ = svc.knowledge.upsert_skill(draft, "approved")
+    with TestClient(create_app(svc)) as client:
+        assert client.get("/api/memory/skills").json()[0]["template"] is None
+        for query in ("lofi", "jazz", "rain sounds"):
+            maybe_compile(svc.knowledge, skill["id"], f"play {query} on YouTube in Firefox", lofi_run(query))
+        assert client.get("/api/memory/skills").json()[0]["template"] == "play {p1} on YouTube in Firefox"

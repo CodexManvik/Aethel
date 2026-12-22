@@ -49,7 +49,8 @@ async def draft_persona(router, description: str) -> Persona:
     last: DraftError | None = None
     for _ in range(2):
         parts = []
-        async for ev in router.stream("chat", convo, temperature=0.8, purpose="persona_draft"):
+        async for ev in router.stream("chat", convo, temperature=0.8, purpose="persona_draft",
+                                      max_wait=30.0):
             if isinstance(ev, TextDelta):
                 parts.append(ev.text)
         raw = "".join(parts)

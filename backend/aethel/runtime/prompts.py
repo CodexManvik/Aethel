@@ -1,5 +1,6 @@
 import copy
 from datetime import datetime
+from pathlib import Path
 
 from ..chat.web_loop import WEB_NOTE
 from ..providers.base import ToolSpec
@@ -14,6 +15,8 @@ Given the user's goal and the tools available, call submit_plan exactly once wit
   Windows paths.
   Checks are only about files on disk. If the goal doesn't produce or change a file (opening an app, playing
   music or video, browsing, changing a setting), or nothing can be checked this way, submit an empty list.
+If the goal only asks to find something out or explain something, the answer goes to the user in the closing
+summary: don't plan any file for it, and submit no checks.
 Do not do the work yourself and do not ask questions: plan with sensible defaults
 (e.g. save new files in the user's Documents\\Aethel folder unless told otherwise)."""
 
@@ -23,8 +26,13 @@ BROWSER_RULE = ("For web work (looking something up on a site, filling a form, c
                 "user names a browser, wants to watch or listen to something, or asks to see it.")
 
 
+def home_line() -> str:
+    """Said outright, or the model makes one up from whatever name it knows the user by."""
+    return f"The user's home folder on this PC is {Path.home()}."
+
+
 def planner_system(browser: bool = False) -> str:
-    return PLANNER_SYSTEM + (f"\n\n{BROWSER_RULE}" if browser else "")
+    return f"{PLANNER_SYSTEM}\n\n{home_line()}" + (f"\n\n{BROWSER_RULE}" if browser else "")
 
 
 SUBMIT_PLAN = ToolSpec(
@@ -109,6 +117,7 @@ How to work:
   don't retry it the same way; find another route or finish and explain.
 - When the goal is achieved, call finish_task(summary) with a short, warm first-person summary.{web_line}
 
+{home_line()}
 Current local time: {now:%A %d %B %Y, %H:%M}."""
 
 

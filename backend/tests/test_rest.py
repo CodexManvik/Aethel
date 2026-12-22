@@ -79,7 +79,7 @@ def test_provider_test_endpoint():
         good = client.post("/api/providers/test", json={"provider": "groq", "model": "good"}).json()
         assert good["ok"] is True and good["reply"] == "ok" and good["latency_ms"] >= 0
         bad = client.post("/api/providers/test", json={"provider": "groq", "model": "bad"}).json()
-        assert bad["ok"] is False and "model not found" in bad["error"]
+        assert bad["ok"] is False and bad["error"] == "Groq doesn't have that model. Pick another in Settings → Models."
 
 
 def test_private_mode_blocks_cloud_model_listing_and_tests():

@@ -81,7 +81,9 @@ async def list_models(provider_id: str, svc: Services = Depends(get_services)) -
     lister = svc.provider_factory(RouteEntry(provider=provider_id, model="_list"), api_key, svc.settings.get())
     try:
         return {"models": await lister.list_models()}
-    except (ProviderError, httpx.HTTPError) as exc:
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=exc.user_text) from exc
+    except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
@@ -108,5 +110,5 @@ async def test_provider(body: TestIn, svc: Services = Depends(get_services)) -> 
             if isinstance(ev, TextDelta):
                 parts.append(ev.text)
     except ProviderError as exc:
-        return TestOut(ok=False, latency_ms=int((time.perf_counter() - started) * 1000), error=str(exc))
+        return TestOut(ok=False, latency_ms=int((time.perf_counter() - started) * 1000), error=exc.user_text)
     return TestOut(ok=True, latency_ms=int((time.perf_counter() - started) * 1000), reply="".join(parts).strip())

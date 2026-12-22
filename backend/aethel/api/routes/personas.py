@@ -109,8 +109,10 @@ async def draft(body: DraftIn, svc: Services = Depends(get_services)) -> Persona
     try:
         return await draft_persona(svc.router, body.description)
     except NoProviderAvailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except (DraftError, ProviderError) as exc:
+        raise HTTPException(status_code=503, detail=exc.user_text) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=exc.user_text) from exc
+    except DraftError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 

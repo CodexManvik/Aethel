@@ -27,6 +27,14 @@ def test_paths_allow_ask_deny(tmp_path):
     assert p.check_path(str(tmp_path / "write" / ".." / "secret" / "k"), "write").verdict == "deny"
 
 
+def test_its_own_scratch_folder_can_be_read_back(tmp_path):
+    from aethel.paths import aethel_home
+    p = _perms(tmp_path)
+    assert p.check_path(str(aethel_home() / "scratch" / "list.txt"), "read").verdict == "allow"
+    assert p.check_path(str(aethel_home() / "scratch" / ".env"), "read").verdict == "deny"
+    assert p.check_path(str(aethel_home() / "scratch" / ".." / "aethel.db"), "read").verdict == "deny"
+
+
 def test_prefix_is_not_containment(tmp_path):
     p = _perms(tmp_path)
     assert p.check_path(str(tmp_path / "write-evil" / "x"), "write").verdict == "ask"

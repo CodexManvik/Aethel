@@ -264,3 +264,37 @@ test("the Background role is listed with the other models", async () => {
   expect(await screen.findByText("Background")).toBeInTheDocument();
   expect(screen.getByText(/Remembering facts and other housekeeping/)).toBeInTheDocument();
 });
+
+test("Enter saves a key; one that couldn't be stored says so", async () => {
+  renderSettings();
+  const input = await screen.findByLabelText("Google Gemini API key");
+  saveKeyMock.mockRejectedValueOnce(new Error("vault locked"));
+  await userEvent.type(input, "AIza{Enter}");
+  await waitFor(() => expect(saveKeyMock).toHaveBeenCalledWith("gemini", "AIza"));
+  expect(input).toHaveValue("AIza"); // still there to try again
+});
+
+test("Enter adds an endpoint, with its address completed", async () => {
+  renderSettings();
+  await userEvent.click(await screen.findByRole("button", { name: /Add endpoint/ }));
+  await userEvent.type(screen.getByLabelText("Endpoint name"), "Ollama");
+  await userEvent.type(screen.getByLabelText("Endpoint URL"), "localhost:11434{Enter}");
+  await waitFor(() => expect(patches).toContainEqual({ endpoints: [{ id: "ollama", name: "Ollama", base_url: "http://localhost:11434/v1" }] }));
+});
+
+test("another provider doesn't inherit the old one's model", async () => {
+  renderSettings();
+  const chat = await screen.findByTestId("role-chat");
+  await within(chat).findByRole("option", { name: "Google Gemini" });
+  await userEvent.selectOptions(within(chat).getByLabelText("Provider"), "gemini");
+  expect(within(chat).getByLabelText("Model")).toHaveValue("");
+  expect(within(chat).getByRole("button", { name: "Save chat models" })).toBeDisabled();
+});
+
+test("each section can be jumped to", async () => {
+  renderSettings();
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  for (const link of within(nav).getAllByRole("link")) {
+    expect(document.getElementById(link.getAttribute("href")!.slice(1)), link.textContent!).not.toBeNull();
+  }
+});

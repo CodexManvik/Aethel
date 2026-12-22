@@ -209,11 +209,12 @@ class ContextUsed(Event):
 
 
 class ToolActivity(Event):
-    """What a reply or task is doing on the web right now: 'Searching "rain"', 'Reading bbc.co.uk'."""
+    """What a reply or task is doing right now: 'Searching "rain"', 'Reading bbc.co.uk', 'Thinking it through',
+    'Groq is busy, trying again in 6 seconds'."""
     type: Literal["tool_activity"] = "tool_activity"
     message_id: str | None
     task_id: str | None
-    kind: Literal["search", "read"]
+    kind: Literal["search", "read", "think", "wait"]
     label: str
 
 

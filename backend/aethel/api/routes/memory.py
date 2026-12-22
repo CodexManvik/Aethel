@@ -32,6 +32,7 @@ class SkillOut(BaseModel):
     macro: str
     steps: list[str]
     pitfalls: list[str]
+    template: str | None = None  # the goal its replay was made from, with {p1}… where the values go
 
 
 class NoteOut(BaseModel):
@@ -51,7 +52,8 @@ class NoteIn(BaseModel):
 
 def _skill(d: dict) -> SkillOut:
     return SkillOut(**{k: d.get(k) for k in SkillOut.model_fields}
-                    | {"last_used": str(d["last_used"]) if d.get("last_used") else None})
+                    | {"last_used": str(d["last_used"]) if d.get("last_used") else None,
+                       "template": (d.get("macro_def") or {}).get("template")})
 
 
 def _note(d: dict) -> NoteOut:

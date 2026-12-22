@@ -243,6 +243,7 @@ class Endpoint(BaseModel):
 class AppSettings(BaseModel):
     roles: dict[str, list[RouteEntry]] = Field(default_factory=default_roles)
     endpoints: list[Endpoint] = Field(default_factory=list)
+    onboarded: bool = False  # the first-run screens were finished or skipped
     private_mode: bool = False
     internet: bool = False
     local_llm: LocalLLMSettings = Field(default_factory=LocalLLMSettings)

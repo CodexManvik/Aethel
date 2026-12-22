@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **First-run screens:** a new install asks for a key and checks it, or finds LM Studio, Ollama or llama.cpp running on this PC, or uses a .gguf file. Every screen can be skipped.
+- **Ctrl+K** finds any screen or action: a new conversation, a persona, a call, a learned skill (it asks for the values it needs), private mode, the web, or stopping every task.
+- **Settings → Permissions:** the folders tasks may read and change, and the commands they may run, without editing a file. Changes apply at once, to a running task too. What's always refused is listed and can't be loosened there.
+- **Undo file changes** is on the Tasks screen as well, so an older task can still be undone.
+- "Try again" under a reply that failed, tables and headings in replies, a copy button on code, and formatting while a reply is still being written.
+- Links to each section of Settings.
+
+### Fixed
+- A provider's rate limit no longer ends a task or a reply that could wait. Aethel tries your other models, then waits if the provider says it will be free again soon, and tells you it's waiting.
+- A request too long for a model goes to the next one, or leaves out the oldest results.
+- A tool call the provider rejects is asked for again instead of ending the reply.
+- Errors say what happened and what to do, in plain words.
+- An action you decline isn't asked for again, and Aethel is told not to reach the same result another way.
+- Tasks notice when they're repeating themselves, and a plan uses your real home folder.
+- Desktop clicks accept the positions models actually send, and a click that can't be placed touches nothing.
+- Facts about you are remembered even when the small local model (Laya) isn't available.
+- With a key for only one job's provider, conversation and tasks stand in for each other. A job set to run on this PC never does.
+- A mistake in `permissions.yaml` can't stop Aethel starting. It asks before everything until the file is fixed.
+- Settings: Enter saves, failed saves say so, an endpoint's address is completed ("localhost:1234"), and changing a provider clears the old one's model.
+- The message box is ready to type in when a conversation opens.
+
 ## v2.0.0-beta.2 (2026-11-05), pre-release
 
 ### Security
