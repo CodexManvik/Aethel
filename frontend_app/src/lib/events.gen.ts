@@ -158,7 +158,7 @@ export type Text5 = string;
 export type Facts = RecalledFact[];
 export type MessageId8 = string;
 export type Type25 = "context_used";
-export type Kind = "search" | "read";
+export type Kind = "search" | "read" | "think" | "wait";
 export type Label1 = string;
 export type MessageId9 = string | null;
 export type TaskId14 = string | null;
@@ -411,7 +411,8 @@ export interface RecalledFact {
   text: Text5;
 }
 /**
- * What a reply or task is doing on the web right now: 'Searching "rain"', 'Reading bbc.co.uk'.
+ * What a reply or task is doing right now: 'Searching "rain"', 'Reading bbc.co.uk', 'Thinking it through',
+ * 'Groq is busy, trying again in 6 seconds'.
  */
 export interface ToolActivity {
   kind: Kind;

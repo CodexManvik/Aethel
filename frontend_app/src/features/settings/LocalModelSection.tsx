@@ -22,7 +22,7 @@ const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 export function describeLocal(s: LocalStatus | undefined): string {
   if (!s || typeof s !== "object") return "";
-  if (s.why_not) return s.why_not;
+  if (s.why_not) return s.why_not.replace("in Settings → Local model", "below").replace("(or download it there)", "(or download it)");
   if (typeof s.model !== "string") return ""; // not known (yet)
   const vision = s.mmproj ? " (with vision)" : "";
   return `${s.running ? "Running" : "Ready"}: ${base(s.model!)}${vision} with ${s.server}.`;
@@ -76,7 +76,7 @@ export function LocalModelSection({ settings }: { settings: AppSettings }) {
         value={local.server_path} placeholder={"D:\\llama.cpp\\llama-server.exe"}
         onChange={(v) => setLocal((l) => ({ ...l, server_path: v }))} onBrowse={() => void pick("server_path")} />
       {status && typeof status === "object" && status.server === null && (
-        <Field label="Get llama-server" hint={`llama.cpp ${"b11381"} from its GitHub release, checked against a pinned hash. The GPU build works with NVIDIA, AMD and Intel graphics (Vulkan); the CPU build works anywhere. Once downloaded, it becomes the llama-server above.`}>
+        <Field label="Get llama-server" hint={`llama.cpp b11381 from its GitHub release, checked against a pinned hash. The GPU build works with NVIDIA, AMD and Intel graphics (Vulkan); the CPU build works anywhere. Once downloaded, it becomes the llama-server above.`}>
           <div className="flex gap-2">
             <DownloadButton name="llama-vulkan" label="GPU (33 MB)" onDone={refreshAfterDownload} />
             <DownloadButton name="llama-cpu" label="CPU only (19 MB)" onDone={refreshAfterDownload} />

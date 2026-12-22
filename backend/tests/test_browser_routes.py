@@ -153,8 +153,8 @@ def test_restart_applies_the_show_setting_unless_a_task_is_using_it(env):
 # ---- the routing rule ----------------------------------------------------------------------------------------------
 def test_the_rule_for_web_work_is_in_both_prompts_only_when_there_is_a_browser():
     assert "browser_* tools" in BROWSER_RULE and "open_url" in BROWSER_RULE
-    assert planner_system(browser=False) == PLANNER_SYSTEM and BROWSER_RULE not in PLANNER_SYSTEM
-    assert planner_system(browser=True) == PLANNER_SYSTEM + "\n\n" + BROWSER_RULE
+    assert planner_system(browser=False).startswith(PLANNER_SYSTEM) and BROWSER_RULE not in PLANNER_SYSTEM
+    assert planner_system(browser=True) == planner_system(browser=False) + "\n\n" + BROWSER_RULE
     from datetime import datetime
     now = datetime(2026, 10, 7, 9, 0)
     without = executor_system("g", ["s"], [], now)

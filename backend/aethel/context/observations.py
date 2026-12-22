@@ -82,3 +82,16 @@ def fit_to_budget(convo: list[ChatMessage], obs: list[Observation], budget: int,
         o.masked = True
         dropped.append(o)
     return dropped
+
+
+def cut_longest(convo: list[ChatMessage], budget: int) -> None:
+    """When what may be left out is gone and it still doesn't fit: shorten the longest tool results, keeping their
+    start and the closing tag that marks outside data."""
+    while (over := conversation_tokens(convo) - budget) > 0:
+        longest = max((m for m in convo if m.role == "tool"), key=lambda m: len(m.content), default=None)
+        if longest is None or len(longest.content) < 2 * MIN_WORTH_MASKING:
+            return
+        text = longest.content
+        last = text.rstrip().rsplit("\n", 1)[-1]
+        keep = max(MIN_WORTH_MASKING, min(len(text) * 3 // 4, len(text) - over * 4))
+        longest.content = f"{text[:keep]}\n[cut to fit]" + (f"\n{last}" if last.startswith("</untrusted") else "")

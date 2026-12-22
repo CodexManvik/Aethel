@@ -346,13 +346,14 @@ def web_tools(sources_for: Callable[[ToolContext], SourceList], http: httpx.Asyn
         Tool("web_search", "Search the web. Results are numbered [n]; cite them as [n] and never invent a source.",
              {"type": "object", "properties": {
                  "query": {"type": "string"},
-                 "max_results": {"type": "integer", "minimum": 1, "maximum": MAX_RESULTS}},
+                 # the bounds are said, not enforced by the schema: Groq refuses the whole reply over one that's off
+                 "max_results": {"type": "integer", "description": f"1 to {MAX_RESULTS}"}},
               "required": ["query"]},
              "read", search, assess_search, group="web", toolgroup="web"),
         Tool("web_read", "Read a web page as text (up to 12,000 characters; start continues a long page).",
              {"type": "object", "properties": {
                  "url": {"type": "string", "description": "An http:// or https:// address"},
-                 "start": {"type": "integer", "minimum": 0}},
+                 "start": {"type": "integer"}},
               "required": ["url"]},
              "read", read, assess_read, group="web", toolgroup="web",
              grant_scope=lambda args: host_of(str(args.get("url") or "")) or "web"),  # "Allow" covers one site

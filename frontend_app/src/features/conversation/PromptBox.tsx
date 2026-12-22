@@ -53,6 +53,7 @@ export function PromptBox({ onSend, onStop, streaming, placeholder = "Say someth
       {leading}
       <textarea
         ref={ref}
+        autoFocus // ready to type; it is also a new box once the first message moves it to the bottom
         aria-label="Message"
         rows={1}
         value={text}

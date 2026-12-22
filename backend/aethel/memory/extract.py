@@ -35,6 +35,19 @@ Answer with JSON only, for example:
 {"ops": [{"op": "add", "scope": "user", "text": "..."}, {"op": "update", "id": "f1", "text": "..."}, {"op": "delete", "id": "f2"}]}"""
 
 
+# Stand-in for System 1's gate while it's off, still downloading or failed: the ways people say something about
+# themselves. It only decides whether the extraction model is asked, so a miss or a false alarm is cheap.
+_ABOUT_ME_RE = re.compile(
+    r"\b(?:i(?:['’]?m| am| was| have| had| live| work| study| moved| like| love| hate| prefer| enjoy| use| play| speak"
+    r"| own| drive| don['’]?t| can['’]?t| never| always| used to|['’]ve|['’]ll be)"
+    r"|my (?:[\w-]+ ){1,3}(?:is|are|was|were|has|likes|lives|works)|call me|name['’]s"
+    r"|we(?:['’]re| are| have| live)|remember (?:that|this|my)|(?:not|don['’]?t|no longer).{0,30}any ?more)\b", re.IGNORECASE)
+
+
+def sounds_personal(text: str) -> bool:
+    return bool(_ABOUT_ME_RE.search(text))
+
+
 def gate_state(user_text: str, previous_reply: str | None) -> dict:
     state = {"message": user_text}
     if previous_reply:
@@ -113,7 +126,8 @@ class FactExtractor:
     async def _complete(self, messages: list[ChatMessage], message_id: str | None = None) -> str:
         parts = []
         async for ev in self.router.stream("utility", messages, temperature=0.1, purpose="fact_extract",
-                                           ref={"message_id": message_id} if message_id else None):
+                                           ref={"message_id": message_id} if message_id else None,
+                                           max_wait=60.0):  # nobody is waiting for this one
             if isinstance(ev, TextDelta):
                 parts.append(ev.text)
         return "".join(parts)
@@ -126,8 +140,8 @@ class FactExtractor:
         previous = self._previous_reply(conversation_id, user_message_id)
         answer = await self.system1.ask(gate_state(user.content, previous),
                                         {"fact": {"type": "noul", "instructions": FACT_Q}}, "fact_gate")
-        # No System 1 (still loading, off, failed): skip. A missed fact costs less than an LLM call every turn.
-        if answer is None or answer["fact"]["noul"] < s.fact_threshold:
+        # No System 1 (still loading, off, failed): a few phrases stand in for it, not an LLM call every turn.
+        if not (sounds_personal(user.content) if answer is None else answer["fact"]["noul"] >= s.fact_threshold):
             return []
         persona_scope = f"persona:{persona_id}"
         # embedding blocks: never on the event loop

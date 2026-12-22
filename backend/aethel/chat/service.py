@@ -16,17 +16,18 @@ from ..personas.prompt import persona_system_prompt
 from ..personas.tone import Tone, prompt_line
 from ..protocol import (ContextUsed, ConversationUpdated, ErrorEvent, MessageEnd, MessageStart, ProviderSwitched,
                         Source, Sources, Token, ToneChanged, UserMessage)
-from ..providers.base import ChatMessage, ProviderError, TextDelta
+from ..providers.base import ChatMessage, ProviderError, ReasoningDelta, TextDelta
 from ..providers.router import NoProviderAvailable, ProviderSwitch, RoleRouter
 from ..settings import SettingsService
 from ..store.repos import Conversation, ConversationRepo, MessageRepo
 from ..tools.base import Tool, ToolContext
 from ..tools.web import SourceList
 from .persona import system_prompt, time_note
-from .web_loop import WEB_NOTE, effective_web, run_web_turn
+from .web_loop import MAX_WAIT_S, WEB_NOTE, effective_web, run_web_turn, thinking, waiting
 
 log = logging.getLogger("aethel.chat")
 TITLE_MAX = 48
+CALL_MAX_WAIT_S = 4.0  # on a call, a longer silence than this is worse than saying it didn't work
 TextSink = Callable[[str], Awaitable[None]]
 
 
@@ -148,6 +149,7 @@ class ChatService:
         if started is not None:
             started(user_msg.id, assistant.id)
         status = "complete"
+        failure: tuple[str, str] | None = None  # (what went wrong, its code): kept with the message, so a reload shows it
         web_tools = self._web_tools_for(conv)
         sources = SourceList() if web_tools else None
         if sources is not None:
@@ -169,15 +171,16 @@ class ChatService:
                 self.messages.update(assistant.id, meta={**base_meta, "context": recalled})
                 await publish(ContextUsed(message_id=assistant.id, **recalled))
             tools = [*web_tools, *await self._image_tools_for(conv, event.text, assistant.id)]
+            max_wait = MAX_WAIT_S if sink is None else CALL_MAX_WAIT_S
             if tools:
                 s = self.settings.get()
                 deltas = run_web_turn(
                     router=self.router, prompt=prompt, tools=tools, ctx=ToolContext(task_id=None),
                     sources=sources, publish=publish, message_id=assistant.id, on_switch=on_switch,
                     budget=budget_for(s, "chat", s.max_tokens, capped=False, entries=self.router.primary("chat")),
-                    purpose="web_chat" if web_tools else "chat_reply")
+                    purpose="web_chat" if web_tools else "chat_reply", max_wait=max_wait)
             else:
-                deltas = self._plain_turn(prompt, on_switch, assistant.id)
+                deltas = self._plain_turn(prompt, on_switch, assistant.id, max_wait)
             async with aclosing(deltas):
                 async for text in deltas:
                     parts.append(text)
@@ -192,18 +195,21 @@ class ChatService:
             if assistant.id not in self._stop_requested:
                 raise  # shutdown or a caller's cancellation: persist below, then propagate
         except NoProviderAvailable as exc:
-            status = "error"
-            await publish(ErrorEvent(message=str(exc), code="no_provider", message_id=assistant.id))
+            status, failure = "error", (exc.user_text, "no_provider" if exc.nothing_set_up else "provider_error")
+            log.warning("no provider for a reply: %s", exc)
+            await publish(ErrorEvent(message=failure[0], code=failure[1], message_id=assistant.id))
         except ProviderError as exc:
-            status = "error"
-            await publish(ErrorEvent(message=str(exc), code="provider_error", message_id=assistant.id))
+            status, failure = "error", (exc.user_text, "provider_error")
+            log.warning("a reply failed: %s", exc)
+            await publish(ErrorEvent(message=exc.user_text, code="provider_error", message_id=assistant.id))
         except Exception:
             log.exception("chat turn failed")
-            status = "error"
-            await publish(ErrorEvent(message="Something went wrong while replying.", code="internal",
-                                     message_id=assistant.id))
+            status, failure = "error", ("Something went wrong while replying.", "internal")
+            await publish(ErrorEvent(message=failure[0], code=failure[1], message_id=assistant.id))
         finally:
             self.messages.update(assistant.id, content="".join(parts), status=status)
+            if failure is not None:
+                self.messages.merge_meta(assistant.id, lambda m: {**m, "error": failure[0], "error_code": failure[1]})
             if sources is not None and sources.all():  # before the end of the message, so [n] can become footnotes
                 listed = [Source(n=s.n, title=s.title, url=s.url) for s in sources.all()]
                 # False if the conversation was deleted mid-reply; merged, so a photo finishing meanwhile isn't lost
@@ -270,14 +276,22 @@ class ChatService:
             return []
         return self.web_tools()
 
-    async def _plain_turn(self, prompt: list[ChatMessage], on_switch, message_id: str):
+    async def _plain_turn(self, prompt: list[ChatMessage], on_switch, message_id: str, max_wait: float = MAX_WAIT_S):
         """A reply with no tools: the model's text as it streams."""
+        async def on_wait(seconds: float, who: str) -> None:
+            await self.hub.publish(waiting(message_id, seconds, who))
+
+        quiet = True  # nothing shown yet: worth saying that it's thinking
         stream = self.router.stream("chat", prompt, on_switch=on_switch, purpose="chat_reply",
-                                    ref={"message_id": message_id})
+                                    ref={"message_id": message_id}, max_wait=max_wait, on_wait=on_wait)
         async with aclosing(stream):
             async for ev in stream:
                 if isinstance(ev, TextDelta):
+                    quiet = False
                     yield ev.text
+                elif quiet and isinstance(ev, ReasoningDelta):
+                    quiet = False
+                    await self.hub.publish(thinking(message_id))
 
     def persona_for(self, persona_id: str):
         """A persona that's gone (deleted, or a file that no longer parses) falls back to the built-in rather than

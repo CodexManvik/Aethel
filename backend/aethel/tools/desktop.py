@@ -8,10 +8,12 @@ import asyncio
 import base64
 import ctypes
 import io
+import json
 import math
 import os
 import re
 import shutil
+import time
 from contextlib import aclosing
 from dataclasses import dataclass
 
@@ -168,16 +170,23 @@ def foreground_window() -> App | None:
         return None
 
 
+_COORDS_RE = re.compile(r"\s*[\[(]?\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*[\])]?\s*")
+
+
 def _point(value) -> tuple[int, int] | None:
+    """Coordinates however a model writes them: [120, 40], "120,40", "(120, 40)", {"x": 120, "y": 40}. A string that
+    holds anything else is a name, even if it has numbers in it ("Page 2 of 30")."""
     if isinstance(value, (list, tuple)) and len(value) >= 2:
         nums = value[:2]
-    elif isinstance(value, str):
-        nums = re.findall(r"-?\d+", value)[:2]
+    elif isinstance(value, dict):
+        nums = (value.get("x"), value.get("y"))
+    elif isinstance(value, str) and (m := _COORDS_RE.fullmatch(value)):
+        nums = m.groups()
     else:
         return None
     try:
-        return int(nums[0]), int(nums[1])
-    except (IndexError, TypeError, ValueError):
+        return int(float(nums[0])), int(float(nums[1]))
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -190,9 +199,22 @@ class WindowsClipboard:
     """The clipboard's text, read and written in-process (exact, unlike a round trip through Windows-MCP)."""
 
     @staticmethod
+    def _open(tries: int = 10, delay: float = 0.05) -> None:
+        """One program at a time can have the clipboard open, and clipboard managers do so on every change."""
+        import win32clipboard
+        for left in range(tries - 1, -1, -1):
+            try:
+                win32clipboard.OpenClipboard()
+                return
+            except win32clipboard.error:
+                if not left:
+                    raise
+                time.sleep(delay)
+
+    @staticmethod
     def get() -> str | None:
         import win32clipboard
-        win32clipboard.OpenClipboard()
+        WindowsClipboard._open()
         try:
             if win32clipboard.IsClipboardFormatAvailable(win32clipboard.CF_UNICODETEXT):
                 return win32clipboard.GetClipboardData(win32clipboard.CF_UNICODETEXT)
@@ -203,7 +225,7 @@ class WindowsClipboard:
     @staticmethod
     def set(text: str | None) -> None:
         import win32clipboard
-        win32clipboard.OpenClipboard()
+        WindowsClipboard._open()
         try:
             win32clipboard.EmptyClipboard()
             if text is not None:
@@ -230,6 +252,48 @@ class Desktop:
             return None
         best = min(self.elements, key=lambda e: math.dist((e.x, e.y), pt))
         return best if math.dist((best.x, best.y), pt) <= NEAR_PX else None
+
+    def _locate_named(self, value) -> tuple[list[int] | None, str | None]:
+        """([x, y], None) for a location given as coordinates or as the name of something in the latest snapshot,
+        else (None, what to tell the model)."""
+        pt = _point(value)
+        if pt is not None:
+            return list(pt), None
+        name = " ".join(str(value).split()).strip("\"'“”").casefold()
+        found = [e for e in self.elements if e.name.casefold() == name] or \
+                [e for e in self.elements if name and name in e.name.casefold()]
+        spots = {(e.x, e.y) for e in found}
+        if len(spots) == 1:
+            return list(spots.pop()), None
+        if found:
+            listed = "; ".join(f'"{e.name}" in {e.window} at [{e.x}, {e.y}]' for e in found[:6])
+            return None, f"More than one thing is called {value!r}: {listed}. Pass the [x, y] of the one you mean."
+        return None, (f"There's nothing called {value!r} in the last snapshot. loc must be [x, y] numbers: take a "
+                      "win_snapshot and use the coordinates it lists.")
+
+    def _with_places(self, kind: str | None, args: dict) -> tuple[dict, str | None]:
+        """The arguments with every location as [x, y], and what's wrong if one can't be found. What is judged and
+        what is done both go through here, so they're always the same place."""
+        if kind == "multi" and isinstance(args.get("locs"), str):  # some models send the list as text
+            try:
+                args = {**args, "locs": json.loads(args["locs"])}
+            except ValueError:
+                pass
+        if kind == "multi" and not isinstance(args.get("locs"), list):
+            return {**args, "locs": []}, "locs must be a list of [x, y] places from the last win_snapshot."
+        if kind == "multi":
+            places = []
+            for item in args["locs"]:
+                extra = list(item[2:]) if isinstance(item, (list, tuple)) and len(item) > 2 else []  # MultiEdit's text
+                place, problem = self._locate_named(item)
+                if problem:
+                    return args, problem
+                places.append(place + extra)
+            return {**args, "locs": places}, None
+        if kind == "pointer" and args.get("loc") not in (None, "", []):
+            place, problem = self._locate_named(args["loc"])
+            return (args, problem) if problem else ({**args, "loc": place}, None)
+        return args, None
 
     def _target_app(self, pt: tuple[int, int] | None) -> App | None:
         return self.window_at(*pt) if pt is not None else self.foreground()
@@ -366,6 +430,9 @@ class Desktop:
             args = {k: v for k, v in args.items() if k not in HIDDEN_PARAMS}
             if remote.name == "Snapshot":
                 args["use_vision"] = False
+            args, problem = self._with_places(kind, args)
+            if problem:
+                return ToolResult(False, problem)
             touches = remote.name in SCREEN_TOOLS
             meta = self._meta(kind, args) if touches and kind is not None else None  # before the screen changes
             if self.on_pointer is not None and kind in ("pointer", "multi"):
@@ -397,8 +464,8 @@ class Desktop:
             assess = lambda args: Assessment("allow", "", remote.name)  # noqa: E731
             scope = None
         else:
-            assess = lambda args: self._assess(kind, remote.name, args)  # noqa: E731
-            scope = lambda args: self._scope(kind, args)  # noqa: E731
+            assess = lambda args: self._assess(kind, remote.name, self._with_places(kind, args)[0])  # noqa: E731
+            scope = lambda args: self._scope(kind, self._with_places(kind, args)[0])  # noqa: E731
         return Tool(name, remote.description or name, schema, tier, handler, assess, grant_scope=scope,
                     group="desktop", observes="screen" if remote.name == "Snapshot" else None,
                     toolgroup="desktop_extra" if name in EXTRA_TOOLS else "core")

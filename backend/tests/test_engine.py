@@ -1149,3 +1149,40 @@ async def test_compact_schemas_are_what_the_executor_sends_and_can_be_switched_o
     await engine.start(conversation_id=h.convs.create().id, goal="x")
     await engine.wait_idle()
     assert next(s for s in provider.specs_seen[1] if s.name == "noisy_tool").parameters == NOISY_SCHEMA
+
+
+async def test_what_the_user_declined_is_not_asked_for_again(h):
+    """A failed check used to start a repair round that asked for the very thing that was just refused."""
+    target = str(h.tmp / "elsewhere.txt")
+    write = [tool_call("fs_write", path=target, content="hi")]
+    engine, provider = h.make([
+        [plan(["Write it"], [{"kind": "file_exists", "path": target}])],
+        write, [tool_call("fs_write", path=target, content="hello")],  # the model tries once more anyway
+        [tool_call("finish_task", summary="I couldn't write it.")],
+    ])
+    task_id = await engine.start(conversation_id=h.convs.create().id, goal="write it")
+    ask = await until(h.events, lambda e: e["type"] == "approval_needed")
+    assert await engine.approvals.resolve(ask["approval_id"], "deny")
+    await engine.wait_idle()
+    task = h.tasks.get(task_id)
+    assert types(h.events).count("approval_needed") == 1 and provider.turns == []
+    assert task.state == "failed" and task.error == f"You said no to this, so it isn't done: {target}"
+    assert task.summary == "I couldn't write it."
+
+
+async def test_the_planner_is_told_the_home_folder_and_not_to_make_files_for_a_question(h):
+    """It used to make up C:\\Users\\<remembered first name>, and to save answers nobody asked to have saved."""
+    from pathlib import Path
+    engine, provider = h.make([[plan(["Look"])], [tool_call("finish_task", summary="42.")]])
+    await engine.start(conversation_id=h.convs.create().id, goal="what is it?")
+    await engine.wait_idle()
+    for prompt in (provider.calls[0][0].content, provider.calls[1][0].content):
+        assert f"home folder on this PC is {Path.home()}" in prompt
+    assert "don't plan any file for it" in provider.calls[0][0].content
+
+
+def test_an_empty_argument_does_not_get_a_repeated_call_past_the_loop_guard():
+    from aethel.runtime.engine import _signature
+    bare, padded = ToolCall("1", "web_read", '{"url": "u"}'), ToolCall("2", "web_read", '{"url": "u", "start": 0}')
+    assert _signature(bare) == _signature(padded)
+    assert _signature(bare) != _signature(ToolCall("3", "web_read", '{"url": "u", "start": 12000}'))

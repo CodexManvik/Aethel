@@ -57,7 +57,9 @@ interface UiState {
   newChatWeb: boolean | null; // the web pill's choice for a conversation that doesn't exist yet (null: follow Settings)
   callOpen: boolean; // the call screen is showing (the call itself lives in stores/voice)
   newChatPersona: string; // who a conversation that doesn't exist yet will be with
+  paletteOpen: boolean; // the Ctrl+K command palette
   studioPersonaId: string | null; // the persona the studio opens on (null: the list)
+  setPaletteOpen(open: boolean): void;
   setNewChatPersona(id: string): void;
   openStudio(id: string | null): void;
   setCallOpen(open: boolean): void;
@@ -82,7 +84,9 @@ export const useUi = create<UiState>()((set, get) => ({
   newChatWeb: null,
   callOpen: false,
   newChatPersona: "aethel",
+  paletteOpen: false,
   studioPersonaId: null,
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setNewChatPersona: (newChatPersona) => set({ newChatPersona }),
   openStudio: (studioPersonaId) => set({ studioPersonaId, screen: "personas", threadsOpen: false }),
   setCallOpen: (callOpen) => set({ callOpen }),

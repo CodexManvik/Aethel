@@ -109,3 +109,21 @@ def test_private_mode_utility_is_local_only(settings):
                                                      "chat": [{"provider": "groq", "model": "big"}]}})
     router = RoleRouter(settings=settings, keys=KeyStore(), local=None, factory=lambda *a: None)
     assert [(e.provider, e.model) for e in router.chain("utility")] == [("local", "local")]
+
+
+def test_conversation_and_tasks_stand_in_for_each_other_but_never_leave_this_pc_for_it(settings):
+    """With only a Groq key, tasks (Gemini by default) had no model at all."""
+    from aethel.keys import KeyStore
+    from aethel.providers.router import RoleRouter
+    keys = KeyStore()
+    keys.set_many({"groq": "k"})
+    router = RoleRouter(settings=settings, keys=keys, local=None, factory=lambda *a: None)
+    assert [e.provider for e in router.primary("agent")] == ["groq"]
+    settings.update({"roles": {"agent": [{"provider": "local", "model": "local"}]}})
+    assert [e.provider for e in router.chain("agent")] == ["local"]  # kept on this PC on purpose
+    settings.update({"endpoints": [{"id": "lm", "name": "LM", "base_url": "http://127.0.0.1:1234/v1"}],
+                     "roles": {"agent": [{"provider": "lm", "model": "m"}]}})
+    assert [e.provider for e in router.chain("agent")] == ["lm"]
+    settings.update({"roles": {"chat": [{"provider": "gemini", "model": "g"}], "agent": [{"provider": "groq", "model": "m"}]}})
+    keys.set_many({"gemini": "k"})
+    assert [e.provider for e in router.chain("chat")] == ["gemini"]  # it has its own: a busy one doesn't borrow

@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Pause, Play, Undo2, X } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Pause, Play, X } from "lucide-react";
 import { TERMINAL_STATES, useTasks } from "../../stores/tasks";
 import { useUi } from "../../stores/ui";
 import { Button } from "../../ui/Button";
@@ -10,10 +9,11 @@ import { cn } from "../../ui/cn";
 import { ApprovalCard } from "./ApprovalCard";
 import { PenCheck } from "./PenCheck";
 import { TaskUsage } from "./TaskUsage";
-import { controlTask, rollbackTask } from "./taskActions";
+import { UndoButton, changesFiles } from "./UndoButton";
+import { controlTask } from "./taskActions";
+import { shortSummary } from "../../lib/steps";
 import { inTauri } from "../../lib/backend";
 
-const FILE_WRITES = /^fs_write$|_save$/; // steps "Undo file changes" can restore
 const STATE_LABEL: Record<string, string> = {
   planning: "planning", running: "working", waiting_approval: "needs you", paused: "paused",
   verifying: "checking", done: "done", failed: "couldn't finish", cancelled: "stopped",
@@ -83,7 +83,7 @@ export function TaskPanel() {
                         s.ok === null ? "breathe bg-faint" : s.ok ? "bg-ink" : "bg-accent")} aria-hidden="true" />
                       <span className="sr-only">{s.ok === null ? "in progress" : s.ok ? "worked" : "failed"}</span>
                       <span className="shrink-0 font-mono text-muted">{s.tool}</span>
-                      <span className="min-w-0 truncate text-ink" title={s.summary}>{s.summary}</span>
+                      <span className="min-w-0 truncate text-ink" title={s.summary}>{shortSummary(s.summary)}</span>
                       {s.durationMs !== null && <span className="ml-auto shrink-0 tabular text-muted">{s.durationMs} ms</span>}
                     </li>
                   </Fragment>
@@ -128,16 +128,7 @@ export function TaskPanel() {
                 <Button variant="danger" aria-label="Cancel task" onClick={() => controlTask(task.id, "cancel")}>Cancel</Button>
               </>
             )}
-            {TERMINAL_STATES.includes(task.state) && task.steps.some((s) => FILE_WRITES.test(s.tool) && s.ok) && (
-              <Button
-                onClick={async () => {
-                  const n = await rollbackTask(task.id);
-                  toast(n ? `Undid ${n} file change${n === 1 ? "" : "s"}.` : "Nothing to undo.");
-                }}
-              >
-                <Undo2 size={13} /> Undo file changes
-              </Button>
-            )}
+            {TERMINAL_STATES.includes(task.state) && task.steps.some(changesFiles) && <UndoButton taskId={task.id} />}
           </div>
           <TaskUsage taskId={task.id} version={`${task.state}:${task.steps.length}`} />
           {!TERMINAL_STATES.includes(task.state) && inTauri() && (

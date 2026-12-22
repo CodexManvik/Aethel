@@ -1,7 +1,9 @@
 """The user's permission manifest (~/.aethel/permissions.yaml, same format as
 v1). Every filesystem and shell action is checked here first."""
+import logging
 import os
 import re
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -12,6 +14,7 @@ from pydantic import BaseModel, Field
 from ..paths import PROJECT_ROOT, aethel_home
 from ..tools.paths import real_path
 
+log = logging.getLogger("aethel.permissions")
 Verdict = Literal["allow", "ask", "deny"]
 
 
@@ -168,10 +171,104 @@ def _protected(target: str, mode: Literal["read", "write"]) -> Decision | None:
     return None
 
 
+class PermissionsInvalid(ValueError):
+    """The words are for the user."""
+
+
+def _whole(path: str) -> str:
+    return os.path.expanduser(os.path.expandvars(path.strip()))
+
+
 class Permissions:
     def __init__(self, path: Path):
         self.path = path
-        self.manifest = self._load()
+        self.problem: str | None = None  # why the file couldn't be used, for Settings
+        try:
+            self.manifest = self._load()
+        except Exception as exc:  # a typo in the file must not stop Aethel starting, nor allow anything
+            log.error("permissions.yaml can't be used, so everything will be asked about: %s", exc)
+            self.problem = f"{path.name} couldn't be read, so I ask before everything. {str(exc)[:300]}"
+            self.manifest = self._strict()
+
+    @staticmethod
+    def _strict() -> Manifest:
+        d = default_manifest()
+        d["filesystem"].update(allowed_read_paths=[], allowed_write_paths=[])
+        d["shell"]["allowed_commands"] = []
+        return Manifest.model_validate(d)
+
+    def always_refused(self) -> list[tuple[str, str]]:
+        """What no setting or approval opens up, and why (_protected, and the manifest's forbidden paths)."""
+        return [("Aethel's own settings, database and program files", "A task can't change what it's allowed to do."),
+                (".env files", "They hold passwords and keys."),
+                ("The Startup folder", "A task can't add programs that run when you sign in."),
+                *((p, "On the off-limits list in permissions.yaml.") for p in self.manifest.filesystem.forbidden_paths)]
+
+    def save(self, *, read: list[str], write: list[str], commands: list[str]) -> None:
+        """Checks the lists, writes only them (whatever else is in the file stays) and applies them."""
+        fs, sh = self.manifest.filesystem, self.manifest.shell
+        # The defaults are always accepted: the installed app is one of them, and it lives in Program Files.
+        default = default_manifest()["filesystem"]
+        read = self._checked_paths(read, "read", [*fs.allowed_read_paths, *default["allowed_read_paths"]])
+        write = self._checked_paths(write, "write", [*fs.allowed_write_paths, *default["allowed_write_paths"]])
+        commands = self._checked_commands(commands, sh.allowed_commands)
+        try:
+            data = yaml.safe_load(self.path.read_text(encoding="utf-8"))
+            Manifest.model_validate({k: v for k, v in data.items() if k in ("filesystem", "shell")})
+        except Exception:  # unreadable or gone: start again from the defaults, keeping what was there to look at
+            if self.path.is_file():
+                shutil.copyfile(self.path, self.path.with_suffix(".broken.yaml"))
+            data = default_manifest()
+        data.setdefault("filesystem", {}).update(allowed_read_paths=read, allowed_write_paths=write)
+        data.setdefault("shell", {})["allowed_commands"] = commands
+        manifest = Manifest.model_validate({k: data[k] for k in ("filesystem", "shell")})
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.path.with_suffix(".tmp")
+        temp.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        os.replace(temp, self.path)  # never a half-written file
+        self.manifest, self.problem = manifest, None
+
+    def reset(self) -> None:
+        d = default_manifest()
+        self.save(read=d["filesystem"]["allowed_read_paths"], write=d["filesystem"]["allowed_write_paths"],
+                  commands=d["shell"]["allowed_commands"])
+
+    def _checked_paths(self, paths: list[str], mode: Literal["read", "write"], current: list[str]) -> list[str]:
+        out, seen = [], set()
+        for path in paths:
+            path = path.strip()
+            if path == "*" and path in current:  # only by hand in the file, but then it can stay
+                out.append(path)
+                continue
+            whole = _whole(path)
+            if not path or not os.path.isabs(whole) or (os.name == "nt" and not os.path.splitdrive(whole)[0]):
+                raise PermissionsInvalid(f"“{path}” isn't a full folder path, like C:\\Users\\you\\Documents.")
+            norm = _norm(whole)
+            if norm in seen:
+                raise PermissionsInvalid(f"{path} is on the list twice.")
+            seen.add(norm)
+            if path not in current:  # what's already there is left alone
+                refused = None if norm == _norm(str(aethel_home() / "scratch")) else _protected(norm, mode)
+                off = next((f for f in self.manifest.filesystem.forbidden_paths if _inside(norm, _norm(f))), None)
+                if refused is not None or off is not None:
+                    raise PermissionsInvalid(f"{path} can't be allowed. "
+                                             + (refused.reason if refused is not None else f"{off} is off-limits."))
+            out.append(whole if "%" in path else path)  # %VARIABLES% are only read here
+        return out
+
+    @staticmethod
+    def _checked_commands(commands: list[str], current: list[str]) -> list[str]:
+        out = []
+        for command in (" ".join(c.split()) for c in commands):
+            if command not in current:
+                if not command or command == "*":
+                    raise PermissionsInvalid("Name the command to allow, like “git status”.")
+                if _program(command.split()[0]) in INTERPRETERS:
+                    raise PermissionsInvalid(f"“{command}” can run any code, so I always ask first.")
+            if command.lower() in (c.lower() for c in out):
+                raise PermissionsInvalid(f"“{command}” is on the list twice.")
+            out.append(command)
+        return out
 
     def _load(self) -> Manifest:
         if not self.path.is_file():
@@ -181,7 +278,7 @@ class Permissions:
         return Manifest.model_validate({k: v for k, v in data.items() if k in ("filesystem", "shell")})
 
     def reload(self) -> None:
-        self.manifest = self._load()
+        self.manifest, self.problem = self._load(), None
 
     def check_path(self, path: str, mode: Literal["read", "write"]) -> Decision:
         if not path:
@@ -195,6 +292,8 @@ class Permissions:
             if _inside(target, _norm(forbidden)):
                 return Decision("deny", f"{forbidden} is off-limits.")
         allowed = fs.allowed_write_paths if mode == "write" else fs.allowed_read_paths
+        if mode == "read" and _inside(target, _norm(str(aethel_home() / "scratch"))):
+            return Decision("allow", "Inside Aethel's own scratch folder.")  # its own working files
         if "*" in allowed or any(_inside(target, _norm(a)) for a in allowed):
             return Decision("allow", f"Inside your allowed {mode} folders.")
         return Decision("ask", f"Outside the folders I'm allowed to {mode} without asking.")

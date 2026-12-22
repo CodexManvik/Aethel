@@ -19,7 +19,8 @@ from pydantic import ValidationError
 from ..chat.service import make_title
 from ..chat.web_loop import effective_web
 from ..context.builder import budget_for, estimate
-from ..context.observations import UNCHANGED_PREFIX, Observation, StateTracker, fit_to_budget, mask_superseded
+from ..context.observations import (UNCHANGED_PREFIX, Observation, StateTracker, conversation_tokens, cut_longest,
+                                    fit_to_budget, mask_superseded)
 from ..usage import estimate_breakdown
 from ..context.recipes import facts_section
 from ..hub import EventHub
@@ -27,7 +28,8 @@ from ..paths import aethel_home
 from ..protocol import (CheckOutcome, ConversationUpdated, ErrorEvent, PlanProgress, ProviderSwitched,
                         SkillLearned, Source, Sources, StepFinished, StepStarted, TaskCreated, TaskNote, TaskPlan,
                         TaskState, VerificationResult)
-from ..providers.base import ChatMessage, ProviderError, StreamDone, TextDelta, ToolCall, ToolCallsReady, ToolSpec
+from ..providers.base import (ChatMessage, ProviderError, StreamDone, TextDelta, ToolCall, ToolCallsReady, ToolSpec,
+                              in_words)
 from ..providers.router import NoProviderAvailable, ProviderSwitch, RoleRouter
 from ..safety.approvals import ApprovalBroker
 from ..safety.policy import decide
@@ -53,7 +55,10 @@ from .store import TERMINAL_STATES, TaskRepo
 log = logging.getLogger("aethel.tasks")
 MAX_TOOL_RESULT_CHARS = 12_000
 MAX_IDENTICAL_CALLS = 2
+MAX_WAIT_S = 65.0  # free tiers count tokens per minute: a busy model is always free again within one
+MAX_SHRINKS = 3    # how often one call is made shorter for a model that says it is too long
 MAX_CONSECUTIVE_LOOPS = 3
+MAX_UNCHANGED_LOOKS = 2
 MAX_CONSECUTIVE_DENIALS = 3
 CUT_OFF_MESSAGE = ("Error: your tool call was cut off because it was too long. "
                    "Write the content in smaller parts (use mode 'append').")
@@ -96,6 +101,10 @@ class _RunClock:
             current += self.clock() - self._segment_start
         return current
 
+    def exclude(self, seconds: float) -> None:
+        """Time about to be spent waiting for a busy model: not the task's own."""
+        self.active_accum -= seconds
+
     def total_seconds(self) -> float:
         return self.active_base + self.active_seconds()
 
@@ -128,6 +137,8 @@ class _Budget:
     consecutive_loops: int = 0
     consecutive_denials: int = 0  # the model retrying things the rules refuse
     stop_reason: str | None = None
+    unchanged: int = 0  # how many looks in a row showed what was already there
+    declined: dict[tuple[str, str], str] = field(default_factory=dict)  # (tool, target) the user said no to -> its words
 
 
 def _parse_args(raw: str) -> dict | None:
@@ -167,8 +178,9 @@ def _first_line(text: str) -> str:
 
 
 def _signature(call: ToolCall) -> str:
-    """The loop guard's key for a call (see _handle)."""
-    return call.name + json.dumps(_parse_args(call.arguments) or {}, sort_keys=True)
+    """The loop guard's key for a call (see _handle). An argument left empty or at zero is the same as none."""
+    args = {k: v for k, v in (_parse_args(call.arguments) or {}).items() if v not in (None, "", 0, [])}
+    return call.name + json.dumps(args, sort_keys=True)
 
 
 def _summary(call: ToolCall) -> str:
@@ -220,6 +232,8 @@ class TaskEngine:
         self._groups: dict[str, set[str]] = {}
         self._catalogue: dict[str, str] = {}  # task_id -> the catalogue line last appended to its system prompt
         self._conv: dict[str, str] = {}       # task_id -> its conversation, whose web switch is read live
+        self._clocks: dict[str, _RunClock] = {}
+        self._ceiling: dict[str, int] = {}  # task_id -> estimated tokens a call may take, learned from a refusal
         self._sources: dict[str, SourceList] = {}  # task_id -> the web sources it has met, numbered
 
     # ---- public API --------------------------------------------------------
@@ -345,6 +359,8 @@ class TaskEngine:
             self._gates.pop(task_id, None)
             self._cancel_requested.discard(task_id)
             self._underlying.pop(task_id, None)
+            self._clocks.pop(task_id, None)
+            self._ceiling.pop(task_id, None)
 
         runner.add_done_callback(cleanup)
 
@@ -363,6 +379,7 @@ class TaskEngine:
             self._sources[task_id] = SourceList()  # [n] numbers are per task, from the first web result
             self._sources[task_id].seed(record.goal)  # an address in the goal is the user's own
             run = _RunClock(self.clock, active_base=record.active_seconds)
+            self._clocks[task_id] = run
             active_time = _ActiveTimeWriter(self.tasks, task_id, run)
             learned: str | None = None
             replay: tuple[dict, dict] | None = None  # (skill, parameter values) when a compiled macro fits
@@ -422,6 +439,11 @@ class TaskEngine:
                 return
             if checks:
                 failed = [r for r in await self._verify(task_id, checks) if not r.passed]
+                if failed and budget.declined:  # a repair would only ask for what was refused, again
+                    active_time.write()
+                    await self._finish(task_id, "failed", outcome.summary, error="You said no to this, so it isn't done: "
+                                       + "; ".join(dict.fromkeys(budget.declined.values())))
+                    return
                 if failed:
                     convo.append(ChatMessage("user", repair_prompt([f"{r.description} ({r.detail})" for r in failed])))
                     await self._set_state(task_id, "running")
@@ -453,7 +475,8 @@ class TaskEngine:
         except (NoProviderAvailable, ProviderError, PlanningError) as exc:
             if active_time is not None:
                 active_time.write()
-            await self._finish(task_id, "failed", None, error=str(exc))
+            log.warning("task %s stopped: %s", task_id, exc)
+            await self._finish(task_id, "failed", None, error=getattr(exc, "user_text", None) or str(exc))
         except Exception:
             log.exception("task %s crashed", task_id)
             if active_time is not None:
@@ -711,17 +734,36 @@ class TaskEngine:
 
     async def _complete(self, task_id: str, messages: list[ChatMessage],
                         tools: list[ToolSpec] | None, purpose: str = "execute") -> tuple[list[ToolCall], str, str | None]:
-        """One model turn: its tool calls, its text and the finish reason."""
+        """One model turn: its tool calls, its text and the finish reason. A call that breaks off part-way is made once
+        more: nobody has seen any of it yet."""
+        try:
+            return await self._ask(task_id, messages, tools, purpose)
+        except ProviderError as exc:  # (every model refusing from the start is NoProviderAvailable instead)
+            if not exc.retryable:
+                raise
+            log.info("task %s: a model call broke off, asking again: %s", task_id, exc)
+            return await self._ask(task_id, messages, tools, purpose)
+
+    async def _ask(self, task_id: str, messages: list[ChatMessage], tools: list[ToolSpec] | None,
+                   purpose: str) -> tuple[list[ToolCall], str, str | None]:
         async def on_switch(sw: ProviderSwitch) -> None:
             await self.hub.publish(ProviderSwitched(role=sw.role, from_provider=sw.from_label,
                                                     to_provider=sw.to_label, reason=sw.reason, task_id=task_id))
+
+        async def on_wait(seconds: float, who: str) -> None:
+            if (run := self._clocks.get(task_id)) is not None:
+                run.exclude(seconds)
+            if purpose == "reflect":
+                return  # the task is over: what's learned from it afterwards is quiet
+            await self.hub.publish(TaskNote(task_id=task_id,
+                                            text=f"{who} is at its limit. Carrying on in {in_words(seconds)}"))
 
         calls: list[ToolCall] = []
         text: list[str] = []
         finish: str | None = None
         max_tokens = self.settings.get().agent_max_tokens if self.settings is not None else None
         stream = self.router.stream("agent", messages, tools=tools, on_switch=on_switch, max_tokens=max_tokens,
-                                    purpose=purpose, ref={"task_id": task_id})
+                                    purpose=purpose, ref={"task_id": task_id}, max_wait=MAX_WAIT_S, on_wait=on_wait)
         async with aclosing(stream):
             async for event in stream:
                 if isinstance(event, TextDelta):
@@ -744,7 +786,7 @@ class TaskEngine:
             self._sync_catalogue(task_id, convo)
             specs = self._offered(task_id)  # per call: a group the model asked for last turn is in it now
             self._trim(task_id, convo, obs, specs, seen)
-            calls, text, finish_reason = await self._complete(task_id, convo, specs)
+            calls, text, finish_reason = await self._complete_fitting(task_id, convo, obs, specs, seen)
             convo.append(ChatMessage("assistant", text, tool_calls=calls or None))
             if not calls:
                 if not nudged:  # models often narrate a step instead of doing it
@@ -766,6 +808,10 @@ class TaskEngine:
                 ctx.last_observes = None
                 result = await self._handle(task_id, call, ctx, grants, seen, run, budget,
                                             cut_off=finish_reason == "length")
+                budget.unchanged = budget.unchanged + 1 if result.startswith(UNCHANGED_PREFIX) else 0
+                if budget.unchanged >= MAX_UNCHANGED_LOOKS:
+                    result += (" Looking again won't show anything new: do the next action, or call finish_task with what "
+                               "you know.")
                 convo.append(ChatMessage("tool", result, tool_call_id=call.id))
                 tool = self.registry.get(call.name)
                 # Only what a tool really returned counts: a denial, a loop warning or an error isn't a newer
@@ -783,6 +829,35 @@ class TaskEngine:
             if finished is not None:
                 return Outcome(finished, False)
 
+    async def _complete_fitting(self, task_id: str, convo: list[ChatMessage], obs: list[Observation],
+                                specs: list[ToolSpec], seen: Counter) -> tuple[list[ToolCall], str, str | None]:
+        """An executor call that, when every model says it's too long, leaves out older results and asks again. The
+        refusal says by how much, which is better than our own estimate; the task keeps to that size from then on."""
+        for _ in range(MAX_SHRINKS):
+            try:
+                return await self._complete(task_id, convo, specs)
+            except NoProviderAvailable as exc:
+                refusal = exc.too_large
+                if refusal is None:
+                    raise
+                tools = sum(estimate_breakdown([], specs).values())
+                size = conversation_tokens(convo)
+                share = refusal.limit / refusal.requested if refusal.limit and refusal.requested else 0.6
+                ceiling = int((size + tools) * min(share, 0.95) * 0.9)
+                self._ceiling[task_id] = ceiling
+                self._leave_out(task_id, fit_to_budget(convo, obs, ceiling, extra=tools), seen)
+                cut_longest(convo, ceiling - tools)
+                if conversation_tokens(convo) >= size:
+                    raise  # nothing left to leave out
+        return await self._complete(task_id, convo, specs)
+
+    @staticmethod
+    def _leave_out(task_id: str, dropped: list[Observation], seen: Counter) -> None:
+        for o in dropped:
+            seen.pop(o.signature, None)  # it said "call it again": the loop guard mustn't refuse that
+        if dropped:
+            log.info("task %s: left out of the context to fit: %s", task_id, "; ".join(o.summary for o in dropped))
+
     def _trim(self, task_id: str, convo: list[ChatMessage], obs: list[Observation], specs: list[ToolSpec],
               seen: Counter) -> None:
         """Before each executor call: leave out stale snapshots (in batches, to keep the provider's cached
@@ -796,11 +871,8 @@ class TaskEngine:
         if not primary:
             return  # nothing usable: the call will say so
         limit = budget_for(s, "agent", s.agent_max_tokens, capped=False, entries=primary)
-        dropped = fit_to_budget(convo, obs, limit, extra=sum(estimate_breakdown([], specs).values()))
-        for o in dropped:
-            seen.pop(o.signature, None)  # it said "call it again": the loop guard mustn't refuse that
-        if dropped:
-            log.info("task %s: left out of the context to fit: %s", task_id, "; ".join(o.summary for o in dropped))
+        limit = min(limit, self._ceiling.get(task_id, limit))
+        self._leave_out(task_id, fit_to_budget(convo, obs, limit, extra=sum(estimate_breakdown([], specs).values())), seen)
 
     async def _handle(self, task_id: str, call: ToolCall, ctx: ToolContext, grants: set[tuple[str, str]],
                       seen: Counter, run: "_RunClock", budget: "_Budget", *, cut_off: bool = False,
@@ -872,6 +944,10 @@ class TaskEngine:
                 budget.stop_reason = f"what I tried kept being refused ({verdict.reason})"
             return await self._end_step(task_id, step.id, tool.name, ToolResult(False, f"Denied: {verdict.reason}"), 0, ctx)
         budget.consecutive_denials = 0
+        if verdict.verdict == "ask" and (tool.name, verdict.target) in budget.declined:
+            budget.consecutive_loops += 1
+            return await self._end_step(task_id, step.id, tool.name, ToolResult(
+                False, "The user already declined exactly this. Finish now and say what isn't done."), 0, ctx)
         if verdict.verdict == "ask":
             await self._set_state(task_id, "waiting_approval")
             run.pause()
@@ -885,8 +961,9 @@ class TaskEngine:
             # restore on resume() instead of leaving 'waiting_approval' stale.
             await self._set_state(task_id, "running")
             if decision == "deny":
+                budget.declined[tool.name, verdict.target] = verdict.target
                 return await self._end_step(task_id, step.id, tool.name, ToolResult(
-                    False, "The user declined this action. Don't try it again; find another way or finish and explain."),
+                    False, "The user declined this action. Don't try it again or get the same result by other means. Do what doesn't depend on it, or finish and say what was left out."),
                     0, ctx)
             if decision == "allow_task":
                 grants.add((tool.grant_key, scope))
@@ -945,7 +1022,11 @@ class TaskEngine:
     async def _final_summary(self, task_id: str, convo: list[ChatMessage]) -> str | None:
         convo.append(ChatMessage("user", "[STEP LIMIT REACHED] Stop using tools. In 1-3 sentences, tell the user "
                                          "what you did and what is left."))
-        _, text, _ = await self._complete(task_id, convo, None, "final_summary")
+        try:
+            _, text, _ = await self._complete(task_id, convo, None, "final_summary")
+        except (NoProviderAvailable, ProviderError) as exc:  # why the task stopped matters more than this
+            log.warning("task %s: no closing summary: %s", task_id, exc)
+            return None
         return text.strip() or None
 
     async def _gate(self, task_id: str, run: "_RunClock | None" = None) -> None:

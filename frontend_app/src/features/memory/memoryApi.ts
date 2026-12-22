@@ -17,6 +17,7 @@ export interface Skill {
   macro: string;
   steps: string[];
   pitfalls: string[];
+  template?: string | null; // a replayable skill's goal, with {p1}… where this time's values go
 }
 
 export interface AppNote {

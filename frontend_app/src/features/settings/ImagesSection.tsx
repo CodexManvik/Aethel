@@ -41,6 +41,7 @@ export function ImagesSection({ settings }: { settings: AppSettings }) {
   const { data: status } = useImagesStatus();
   const { data: downloads } = useDownloads();
   const images = settings.images;
+  const { data: keys } = useQuery({ queryKey: ["keys"], queryFn: () => api<Record<string, boolean>>("/api/keys/status") });
   const [router, setRouter] = useState(images?.openrouter_model ?? "");
   const [openai, setOpenai] = useState({ base_url: images?.openai?.base_url ?? "", model: images?.openai?.model ?? "" });
   const [openaiKey, setOpenaiKey] = useState("");
@@ -101,6 +102,7 @@ export function ImagesSection({ settings }: { settings: AppSettings }) {
                   try {
                     await saveKey(IMAGES_OPENAI_KEY, openaiKey.trim());
                     setOpenaiKey("");
+                    void qc.invalidateQueries({ queryKey: ["keys"] });
                     toast("Image server and key saved");
                   } catch (e) {
                     toast.error(`The server was saved, but its key wasn't: ${why(e)}`);
@@ -109,8 +111,8 @@ export function ImagesSection({ settings }: { settings: AppSettings }) {
                 onError: (e) => toast.error(why(e)),
               });
             }}>Save</Button>
-            <Button variant="danger" onClick={() => void saveKey(IMAGES_OPENAI_KEY, null)
-              .then(() => toast("Image server key removed")).catch((e) => toast.error(why(e)))}>Remove key</Button>
+            {keys?.[IMAGES_OPENAI_KEY] && <Button variant="danger" onClick={() => void saveKey(IMAGES_OPENAI_KEY, null)
+              .then(() => { toast("Image server key removed"); void qc.invalidateQueries({ queryKey: ["keys"] }); }).catch((e) => toast.error(why(e)))}>Remove key</Button>}
           </div>
         </div>
       </Field>

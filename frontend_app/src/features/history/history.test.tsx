@@ -61,6 +61,16 @@ test("durations read naturally", () => {
   expect(formatDuration(95)).toBe("1 min 35 s");
 });
 
+test("a long path keeps its end, the part that tells files apart", async () => {
+  const usual = apiMock.getMockImplementation()!;
+  apiMock.mockImplementation(async (path: string, init?: RequestInit) => path === "/api/tasks/t1"
+    ? { task, approvals: [], check_descriptions: [], steps: [step(0, { tool: "fs_read", summary: "C:\\Users\\someone\\Documents\\Projects\\Aethel\\notes.txt" })] }
+    : usual(path, init));
+  renderTasks();
+  expect(await screen.findByText("…\\Aethel\\notes.txt")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Undo file changes" })).toBeNull(); // it only read
+});
+
 test("a finished task that wrote files offers undo, and asks before restoring", async () => {
   apiMock.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/tasks/recent") return [task];

@@ -1,13 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useSession } from "../../stores/session";
 import { useUi } from "../../stores/ui";
 import { cn } from "../../ui/cn";
 import { PersonaMessage } from "./PersonaMessage";
 import { UserMessage } from "./UserMessage";
+import { useSendMessage } from "./useConversations";
 
 export function MessageList() {
   const messages = useSession((s) => s.messages);
+  const send = useSendMessage();
+  // Sends what was asked again, as a new message: the failed exchange stays above it.
+  const retry = useCallback((failedId: string) => {
+    const all = useSession.getState().messages;
+    const asked = all.slice(0, all.findIndex((m) => m.id === failedId)).reverse().find((m) => m.role === "user");
+    if (asked) void send(asked.content);
+  }, [send]);
+  const last = messages[messages.length - 1]?.id;
   const focusId = useUi((s) => s.focusMessageId);
   const [highlight, setHighlight] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -58,7 +67,7 @@ export function MessageList() {
             data-message-id={m.id}
             className={cn("flex flex-col rounded-xl transition-shadow", highlight === m.id && "ring-1 ring-accent/40")}
           >
-            {m.role === "user" ? <UserMessage message={m} /> : <PersonaMessage message={m} />}
+            {m.role === "user" ? <UserMessage message={m} /> : <PersonaMessage message={m} onRetry={m.id === last ? retry : undefined} />}
           </motion.div>
         ))}
       </div>

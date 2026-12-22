@@ -4,6 +4,7 @@ import pytest
 from mcp import types as mt
 
 from aethel.tools import desktop
+from aethel.tools.base import ToolResult
 from aethel.tools.desktop import App, Desktop, parse_snapshot
 
 pytestmark = pytest.mark.anyio
@@ -64,6 +65,66 @@ def test_clicking_send_is_irreversible_and_scoped_to_the_app(d):
     assert click.scope_for({"loc": [902, 612]}) == "outlook"
     plain = click.assess({"loc": "[120, 40]"})
     assert plain.verdict == "allow" and plain.tier is None and "New mail" in plain.target
+
+
+class _Hub:
+    def __init__(self):
+        self.calls = []
+
+    async def call(self, server, tool, args):
+        self.calls.append((tool, args))
+        return ToolResult(True, "Done.")
+
+
+@pytest.mark.parametrize("loc", ["New mail", "120,40", "[120, 40]", {"x": 120, "y": 40}, [120.0, 40.0], '"new mail"'])
+async def test_a_place_is_understood_however_the_model_writes_it(d, loc):
+    dk, tools, _ = d
+    dk.hub = _Hub()
+    assert "New mail" in tools["win_click"].assess({"loc": loc}).target
+    assert (await tools["win_click"].handler({"loc": loc}, None)).ok
+    assert dk.hub.calls == [("Click", {"loc": [120, 40]})]
+
+
+async def test_a_named_button_is_judged_as_the_button_it_is(d):
+    _, tools, _ = d
+    assert tools["win_click"].assess({"loc": "Send"}).tier == "irreversible"
+
+
+async def test_a_place_that_is_not_there_is_explained_and_nothing_is_touched(d):
+    dk, tools, _ = d
+    dk.hub, dk.clipboard = _Hub(), None  # typing must not fall back to pasting wherever the focus is
+    missing = await tools["win_type"].handler({"loc": "Page 2 of 30", "text": "x"}, None)
+    assert not missing.ok and "win_snapshot" in missing.content
+    dk.elements = parse_snapshot(SNAPSHOT.replace('"New mail"', '"Send"'))
+    twice = await tools["win_click"].handler({"loc": "Send"}, None)
+    assert not twice.ok and "[120, 40]" in twice.content and "[900, 610]" in twice.content
+    bad = await tools["win_multi_select"].handler({"locs": "here"}, None)
+    assert not bad.ok and dk.hub.calls == []
+
+
+async def test_several_places_at_once(d):
+    dk, tools, _ = d
+    dk.hub = _Hub()
+    await tools["win_multi_edit"].handler({"locs": [["400", 300, "Hi"], [50, 60, "there"]]}, None)
+    await tools["win_multi_select"].handler({"locs": '[[120, 40], [900, 610]]'}, None)
+    assert [c[1]["locs"] for c in dk.hub.calls] == [[[400, 300, "Hi"], [50, 60, "there"]], [[120, 40], [900, 610]]]
+
+
+def test_a_busy_clipboard_is_tried_again(monkeypatch):
+    clip = pytest.importorskip("win32clipboard")
+    tries = []
+
+    def busy():
+        tries.append(1)
+        if len(tries) < 3:
+            raise clip.error(5, "OpenClipboard", "Access is denied.")
+
+    monkeypatch.setattr(clip, "OpenClipboard", busy)  # the real clipboard is never opened
+    desktop.WindowsClipboard._open(delay=0)
+    assert len(tries) == 3
+    monkeypatch.setattr(clip, "OpenClipboard", lambda: (_ for _ in ()).throw(clip.error(5, "x", "y")))
+    with pytest.raises(clip.error):
+        desktop.WindowsClipboard._open(tries=2, delay=0)
 
 
 def test_launching_shells_or_programs_asks(d):

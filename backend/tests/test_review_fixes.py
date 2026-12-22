@@ -417,3 +417,64 @@ def test_a_cut_reply_keeps_a_photo_that_landed_meanwhile():
     saved = messages.get(reply.id)
     assert saved.content == "One." and saved.status == "stopped"
     assert saved.meta["interrupted"] is True and saved.meta["images"] == [{"id": "p"}]
+
+
+# ---- a reply that fails after its tools -------------------------------------------------------------------------
+class _FailsAfterTools:
+    """Searches, is refused on the turn that carries the tool calls, and answers once there are none."""
+    label = "groq:g"
+
+    def __init__(self, always=False):
+        self.always, self.requests = always, []
+
+    async def stream(self, messages, *, temperature, max_tokens, tools=None):
+        from aethel.providers.base import StreamDone, TextDelta, ToolCall
+        self.requests.append(list(messages))
+        carrying = any(m.role == "tool" or m.tool_calls for m in messages)
+        if len(self.requests) == 1:
+            yield ToolCallsReady([ToolCall("s1", "web_search", '{"query": "aqi"}')])
+        elif carrying or self.always:
+            raise ProviderError("groq:g: HTTP 400: Tool choice is none, but model called a tool", retryable=False, status=400)
+        else:
+            yield TextDelta("It's poor today [1].")
+        yield StreamDone("stop")
+
+
+def _web_client(provider, monkeypatch):
+    from aethel.tools import web
+    monkeypatch.setattr(web, "_search", lambda query, n: [{"title": "AQI", "href": "https://a.example/aqi", "body": "Poor."}])
+    services = build_services(provider_factory=factory_from({"groq:g": provider}), local_llm=FakeLocal(up=False))
+    services.keys.set_many({"groq": "k"})
+    services.settings.update({"roles": {"chat": [{"provider": "groq", "model": "g"}]}})
+    return TestClient(create_app(services)), services
+
+
+def _ask(client, text):
+    conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"web": True})
+    with client.websocket_connect("/ws/session") as ws:
+        ws.send_json({"type": "user_message", "conversation_id": conv["id"], "text": text})
+        while ws.receive_json()["type"] != "message_end":
+            pass
+    return client.get(f"/api/conversations/{conv['id']}/messages").json()[-1]
+
+
+def test_a_reply_refused_after_its_search_still_answers_from_what_it_found(monkeypatch):
+    provider = _FailsAfterTools()
+    client, _ = _web_client(provider, monkeypatch)
+    with client:
+        reply = _ask(client, "aqi in ghaziabad")
+    assert reply["status"] == "complete" and reply["content"] == "It's poor today [1]."
+    last = provider.requests[-1]
+    assert not any(m.role == "tool" or m.tool_calls for m in last)
+    assert "<untrusted" in last[-1].content and "a.example/aqi" in last[-1].content  # still marked as data
+
+
+def test_a_failed_reply_keeps_its_reason_for_the_next_load(monkeypatch, caplog):
+    provider = _FailsAfterTools(always=True)
+    client, _ = _web_client(provider, monkeypatch)
+    with client, caplog.at_level("WARNING", logger="aethel.chat"):
+        reply = _ask(client, "aqi in ghaziabad")
+    assert reply["status"] == "error" and reply["meta"]["error_code"] == "provider_error"
+    assert "HTTP 400" in reply["meta"]["error"]
+    assert "HTTP 400" in caplog.text  # and it reaches the log

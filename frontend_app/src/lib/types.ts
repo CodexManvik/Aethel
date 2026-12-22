@@ -46,6 +46,7 @@ export interface LocalLLMSettings {
 export interface AppSettings {
   roles: Record<string, RouteEntry[]>;
   endpoints: Endpoint[];
+  onboarded?: boolean; // the first-run screens were finished or skipped
   private_mode: boolean;
   internet: boolean;
   local_llm: LocalLLMSettings;

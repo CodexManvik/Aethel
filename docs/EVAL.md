@@ -73,7 +73,7 @@ Command: `py -3.11 scripts/eval_macro.py --runs 5 --llm-latency 1.0`. Medians of
 | | normal run | replayed macro |
 |---|---|---|
 | LLM calls | 6 | 1 (the reflection after the task) |
-| est. input tokens (chars / 4) | 2778 | 520 |
+| est. input tokens (chars / 4) | 2887 | 520 |
 | est. output tokens (chars / 4) | 250 | 27 |
 | wall-clock, simulated 1.0 s per LLM call | 6.11 s | 1.05 s |
 | acting tool calls | 3 | 3 |
@@ -95,8 +95,8 @@ When a skill becomes a macro is documented in `docs/MACROS.md`.
 
 ## 3. Test suites
 
-- Backend: `pytest --collect-only` collects 981 tests; the full run gave 978 passed, 3 skipped (7 min 2 s).
-- Frontend: `pnpm test` (vitest): 31 files, 179 tests passed.
+- Backend: `pytest --collect-only` collects 1070 tests; the full run gave 1067 passed, 3 skipped.
+- Frontend: `pnpm test` (vitest): 36 files, 217 tests passed.
 - `ruff check .` (rules E9 and F): all checks passed.
 
 ## Not run

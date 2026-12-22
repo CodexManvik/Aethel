@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from aethel.memory.extract import FACT_Q, FactExtractor
+from aethel.memory.extract import FACT_Q, FactExtractor, sounds_personal
 from aethel.memory.facts import FactStore
 from aethel.providers.base import TextDelta
 from aethel.services import build_services
@@ -71,10 +71,20 @@ async def test_gate_below_threshold_makes_no_llm_call(make):
     assert s1.calls[0][2] == {"fact": {"type": "noul", "instructions": FACT_Q}}
 
 
-async def test_system1_unavailable_skips(make):
-    svc, ex, _, provider, _, _, conv = make(noul=None)
-    assert await run(ex, conv, say(svc, conv, "I live in Leeds")) == []
-    assert provider.calls == []
+async def test_without_system1_only_personal_sounding_messages_are_asked_about(make):
+    svc, ex, facts, provider, _, _, conv = make([ops({"op": "add", "scope": "user", "text": "Lives in Leeds"})], noul=None)
+    assert await run(ex, conv, say(svc, conv, "what's the capital of France?")) == []
+    assert provider.calls == []  # not an LLM call every turn
+    assert [c.text for c in await run(ex, conv, say(svc, conv, "I live in Leeds"))] == ["Lives in Leeds"]
+
+
+@pytest.mark.parametrize("text,personal", [
+    ("I'm Sam, I'm vegetarian and I live in Pune", True), ("my dog is called Pip", True), ("call me Max", True),
+    ("I don’t drink coffee any more", True), ("my best friend likes chess", True), ("remember that the bin goes out Friday", True),
+    ("what's the weather today?", False), ("write a haiku about rain", False), ("thanks, that's great", False),
+    ("open notepad and type hello", False)])
+def test_what_sounds_personal(text, personal):
+    assert sounds_personal(text) is personal
 
 
 async def test_disabled_setting_skips(make):
