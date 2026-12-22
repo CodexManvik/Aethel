@@ -59,7 +59,7 @@ export function ThreadsPanel() {
                   type="button"
                   aria-label={`Delete ${c.title || "conversation"}`}
                   onClick={() => remove.mutate(c.id)}
-                  className="absolute top-3 right-2 hidden text-faint hover:text-accent group-hover:block"
+                  className="absolute top-3 right-2 hidden text-faint hover:text-accent-ink group-hover:block"
                 >
                   <Trash2 size={14} />
                 </button>

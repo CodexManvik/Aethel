@@ -47,7 +47,7 @@ export function ConversationView() {
           </span>
           {inCall && (
             <button type="button" onClick={() => useUi.getState().setCallOpen(true)}
-              className="rounded-full border border-accent px-2 py-px text-[11px] leading-4 text-accent">
+              className="rounded-full border border-accent px-2 py-px text-[11px] leading-4 text-accent-ink">
               In a call
             </button>
           )}

@@ -34,7 +34,7 @@ export const PersonaMessage = memo(function PersonaMessage({ message, onRetry }:
       {message.recalled && message.status !== "streaming" && <RecallFooter recalled={message.recalled} />}
       {message.status === "error" && (
         <div className="mt-1 flex flex-wrap items-center gap-3 font-sans">
-          <p role="alert" className="text-[13px] text-accent">
+          <p role="alert" className="text-[13px] text-accent-ink">
             {message.error ?? "Something went wrong."}
           </p>
           {message.errorCode === "no_provider" && (

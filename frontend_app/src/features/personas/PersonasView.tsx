@@ -72,7 +72,7 @@ function Steps({ at }: { at: number }) {
     <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] uppercase tracking-[0.12em]" aria-label="Steps">
       {STEPS.map((s, i) => (
         <li key={s} aria-current={i === at ? "step" : undefined}
-          className={cn(i === at ? "text-accent" : "text-muted")}>
+          className={cn(i === at ? "text-accent-ink" : "text-muted")}>
           {i + 1}. {s}
         </li>
       ))}
@@ -114,7 +114,7 @@ function CreateFlow({ onCancel, onCreated }: { onCancel(): void; onCreated(p: Pe
       <textarea aria-label="Describe the persona" value={description} maxLength={2000} rows={6}
         onChange={(e) => setDescription(e.target.value)}
         placeholder="A dry-humoured marine biologist in her late twenties who lives in Lisbon, loves film photography…"
-        className="mt-3 w-full rounded-xl border border-hairline bg-paper p-4 text-[14px] leading-6 text-ink placeholder:text-faint outline-none focus:border-muted" />
+        className="mt-3 w-full rounded-xl border border-hairline bg-paper p-4 text-[14px] leading-6 text-ink placeholder:text-faint focus:border-muted" />
       <div className="mt-3 flex items-center gap-3">
         <Button variant="primary" disabled={description.trim().length < 3 || draft.isPending} onClick={() => draft.mutate()}>
           {draft.isPending ? "Drafting…" : "Draft it"}

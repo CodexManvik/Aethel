@@ -45,7 +45,7 @@ function Choice({ on, icon, title, note, onClick }: { on: boolean; icon: ReactNo
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
       className={cn("flex flex-1 items-start gap-3 rounded-xl border p-4 text-left", on ? "border-accent bg-accent-soft" : "border-hairline bg-paper hover:border-muted")}>
-      <span className={on ? "text-accent" : "text-muted"}>{icon}</span>
+      <span className={on ? "text-accent-ink" : "text-muted"}>{icon}</span>
       <span>
         <span className="block text-[14px] font-medium text-ink">{title}</span>
         <span className="mt-0.5 block text-[12.5px] leading-5 text-muted">{note}</span>
@@ -83,7 +83,7 @@ function CloudChoice({ use, busy }: Using) {
       </div>
       <p className="mt-3 text-[13px] leading-5 text-muted">
         {provider.note}{" "}
-        <a href={provider.keys} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">Get a key</a>
+        <a href={provider.keys} target="_blank" rel="noreferrer" className="text-accent-ink underline underline-offset-2">Get a key</a>
       </p>
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim() && !busy) void submit(); }}>
         <input type="password" autoComplete="off" aria-label={`${provider.name} API key`} placeholder={`Paste your ${provider.name} key`}
@@ -204,9 +204,9 @@ export function Onboarding({ onDone }: { onDone(): void }) {
         </div>
         {where === "cloud" ? <CloudChoice use={use} busy={busy} /> : <LocalChoice use={use} busy={busy} />}
         <div aria-live="polite" className="mt-3 min-h-6 text-[13px]">
-          {using && <p className="flex items-center gap-1.5 text-ink"><Check size={14} className="text-accent" /> Ready to use {using}.</p>}
+          {using && <p className="flex items-center gap-1.5 text-ink"><Check size={14} className="text-accent-ink" /> Ready to use {using}.</p>}
         </div>
-        {error && <p role="alert" className="text-[13px] leading-5 text-accent">{error}</p>}
+        {error && <p role="alert" className="text-[13px] leading-5 text-accent-ink">{error}</p>}
       </Screen>
     );
   } else if (step === 2) {

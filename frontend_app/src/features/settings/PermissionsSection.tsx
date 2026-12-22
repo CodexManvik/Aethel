@@ -82,9 +82,9 @@ export function PermissionsSection() {
   };
   return (
     <Section title="Permissions" description="What tasks may do without asking you. Anything else waits for your OK first.">
-      {error && <p role="alert" className="py-4 text-[13px] text-accent">{why(error)}</p>}
+      {error && <p role="alert" className="py-4 text-[13px] text-accent-ink">{why(error)}</p>}
       {known?.problem && (
-        <p role="alert" className="py-4 text-[13px] leading-5 text-accent">
+        <p role="alert" className="py-4 text-[13px] leading-5 text-accent-ink">
           {known.problem} Saving a change here starts again from the defaults and keeps the old file beside it.
         </p>
       )}

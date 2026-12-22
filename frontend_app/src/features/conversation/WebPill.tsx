@@ -33,7 +33,7 @@ export function WebPill() {
       onClick={() => void setWeb(choice === null ? true : choice ? false : null)}
       className={cn(
         "mb-0.5 flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11.5px] transition-colors disabled:opacity-50",
-        on ? "border-accent/50 bg-accent-soft text-accent" : "border-hairline text-muted hover:text-ink",
+        on ? "border-accent/50 bg-accent-soft text-accent-ink" : "border-hairline text-muted hover:text-ink",
         choice === null && !priv && "border-dashed",
       )}
     >

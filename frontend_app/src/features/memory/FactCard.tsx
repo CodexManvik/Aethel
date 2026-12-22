@@ -84,7 +84,7 @@ export function FactCard({ fact }: { fact: Fact }) {
         <button type="button" aria-expanded={showHistory} className="hover:text-ink" onClick={() => setShowHistory((v) => !v)}>
           History
         </button>
-        <button type="button" className="hover:text-accent" onClick={onDelete}>
+        <button type="button" className="hover:text-accent-ink" onClick={onDelete}>
           Delete
         </button>
       </div>

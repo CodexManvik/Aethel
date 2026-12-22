@@ -62,7 +62,8 @@ def main() -> None:
         for c in data["conversations"]:
             conv = convs.create()
             for i, (user, reply) in enumerate(c["exchanges"]):
-                u, a = msgs.add(conv.id, "user", user), msgs.add(conv.id, "assistant", reply)
+                msgs.add(conv.id, "user", user)
+                a = msgs.add(conv.id, "assistant", reply)
                 ref[a.id] = f"{c['id']}:{i}"
         index.catch_up()
         rows = []

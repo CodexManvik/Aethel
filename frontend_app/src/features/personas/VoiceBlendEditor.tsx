@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 import { normaliseBlend, previewVoice, type PersonaVoice } from "./personasApi";
 
 const MAX_VOICES = 3;
-const selectClass = "h-9 w-44 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink outline-none focus:border-muted";
+const selectClass = "h-9 w-44 rounded-lg border border-hairline bg-paper px-2 text-[13px] text-ink focus:border-muted";
 type Row = { voice: string; weight: number };
 
 const rowsOf = (v: PersonaVoice): Row[] =>

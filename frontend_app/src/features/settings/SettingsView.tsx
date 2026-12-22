@@ -68,7 +68,7 @@ export function SettingsView() {
         {settings && <SectionLinks />}
         <div className="min-w-0 max-w-3xl flex-1">
           <h1 className="mb-3 font-display text-[44px] leading-tight">Settings</h1>
-          {error && <p role="alert" className="mt-4 text-accent">Settings couldn't be loaded. {error.message}</p>}
+          {error && <p role="alert" className="mt-4 text-accent-ink">Settings couldn't be loaded. {error.message}</p>}
           {settings && (
             <>
               <ModeSection settings={settings} />

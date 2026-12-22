@@ -22,4 +22,4 @@ export function Field({ label, hint, htmlFor, children }: Props) {
 }
 
 export const inputClass =
-  "h-9 w-72 rounded-lg border border-hairline bg-paper px-3 text-[13.5px] text-ink placeholder:text-faint outline-none focus:border-muted";
+  "h-9 w-72 rounded-lg border border-hairline bg-paper px-3 text-[13.5px] text-ink placeholder:text-faint focus:border-muted";

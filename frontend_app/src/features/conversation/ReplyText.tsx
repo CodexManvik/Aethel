@@ -38,11 +38,11 @@ const components: Components = {
   a: ({ node: _n, ...props }) =>
     props.title === "cite" ? ( // a footnote: citeText marks the [n] it turned into links
       <sup className="mx-px font-sans text-[0.7em]">
-        <a className="text-accent no-underline hover:underline" target="_blank" rel="noreferrer" href={props.href}
+        <a className="text-accent-ink no-underline hover:underline" target="_blank" rel="noreferrer" href={props.href}
           aria-label={`Source ${Children.toArray(props.children).join("")}`}>{props.children}</a>
       </sup>
     ) : (
-      <a className="text-accent underline decoration-accent/40 underline-offset-2" target="_blank" rel="noreferrer" {...props} />
+      <a className="text-accent-ink underline decoration-accent/40 underline-offset-2" target="_blank" rel="noreferrer" {...props} />
     ),
   // A reply sits under the page's own headings, so its levels start lower.
   h1: ({ node: _n, ...props }) => <h3 className={`${heading} text-[25px]`} {...props} />,
@@ -68,7 +68,7 @@ const components: Components = {
   td: ({ node: _n, style, ...props }) => <td className="border-b border-hairline px-3 py-1.5 align-top first:pl-0" style={align(style)} {...props} />,
   // A picture named in a reply would be fetched from wherever it says: show what it is instead.
   img: ({ alt, src }) => (typeof src === "string" && /^https?:/.test(src)
-    ? <a className="text-accent underline underline-offset-2" target="_blank" rel="noreferrer" href={src}>{alt || "picture"}</a> : <>{alt}</>),
+    ? <a className="text-accent-ink underline underline-offset-2" target="_blank" rel="noreferrer" href={src}>{alt || "picture"}</a> : <>{alt}</>),
 };
 
 const gfm: [typeof remarkGfm, { singleTilde: boolean }] = [remarkGfm, { singleTilde: false }]; // "~5 minutes" is not struck out
